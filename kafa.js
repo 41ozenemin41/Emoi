@@ -27,6 +27,13 @@ const Kafa = (() => {
     const dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy) || 1; if (d >= r + BR) return false; const nx = dx / d, ny = dy / d; b.x = cx + nx * (r + BR); b.y = cy + ny * (r + BR);
     const v = (b.vx - vx) * nx + (b.vy - vy) * ny; if (v < 0) { b.vx -= (1 + pow) * v * nx; b.vy -= (1 + pow) * v * ny; b.vy -= up; b.t = 0; } return -v > 60;
   }
+  // Aşırtma yere düşünce: ceza sahası yakınından seken top direğin altına, uzaktan seken direğe ya da üstüne gider. Dönen: [yatay, dikey] çarpan
+  const CEZA = 250;
+  function seken(vx, vy, yol) {
+    const yakin = yol < CEZA; let en = null, fark = 9; const boy = (t, v) => { for (let n = 0; n < 4; n++) { const T = 2 * v / BG; if (t <= T) return BR + v * t - BG / 2 * t * t; t -= T; v *= .8; } return BR; };
+    for (let k = .4; k < (yakin ? 1.31 : 1.8); k += .05) for (const d of yakin ? [.8, .74, .86, .68, .6] : [.8, .86, .92, .98, 1.04]) { const v = Math.abs(vx) * k, a = boy(yol / v, vy * d), c = boy((yol + 40) / v, vy * d), f = Math.abs(k - .75) + Math.abs(d - .8) * 1.5; if (f < fark && (yakin ? a < GH - BR - 14 && c < GH - BR - 10 : a > GH - 8 && a < GH + 80)) { fark = f; en = [k, d]; } }
+    return en;
+  }
   // girdi: { l, r, j: zıpla ve havada vur, k: vur, d: yerden vur, w: güç }. Dönen: bu adımda olanlar (ses ve kutlama için)
   function step(s, inp) {
     kale(s);
@@ -59,7 +66,7 @@ const Kafa = (() => {
       if (bounce(b, hx, hy, R * size(o) + uzan, o.vx, o.vy, .62 * mul(st[3], .045), 45)) { if (o.y < G && !o.jk && !o.k && b.y < hy + 8) up(o, d, st); ev.push('kafa'); if ((b.x - hx) * d > 0) burn(); if (!geri && !o.jk && s.f === 1 && (b.x - hx) * d > -8 && b.y < hy + 12) { b.vy = Math.min(b.vy, -520 * mul(st[3], .03)); b.vx = d * Math.max(b.vx * d, 140 + Math.abs(o.vx) * .3); } if (geri && s.f === 1) { b.vx *= .3; b.vy = Math.min(b.vy, -470); b.t = 1; } } const at = b.x; if (bounce(b, o.x, o.y - 14, 18, o.vx, o.vy, .4, 0) || Math.abs(at - o.x) < R + BR + 4 && b.y > o.y - 90) press++;
     });
     if (press === 2 && Math.abs(q.x - p.x) < RR + 14) { b.y = Math.min(b.y, Math.min(head(p)[1] - R * size(p), head(q)[1] - R * size(q)) - BR); b.vy = -560; b.vx = (W / 2 - b.x) * .35; ev.push('kafa'); } // iki kişinin arasında sıkışan top yukarı fırlar
-    if (b.y > G - BR) { b.y = G - BR; if (b.vy > 90) ev.push('sek'); if (b.vy > 170) { const yol = b.vx > 0 ? W - GW - b.x : b.x - GW; b.vx *= b.t ? .85 : yol < 340 ? .65 : .8; b.t = 1; } /* ilk sekişte biraz yavaşlar ama kaleye doğru yoluna devam eder */ else b.vx *= s.wx === 1 ? .96 : .985; if (s.wx === 1) b.vx *= .995; b.vy = b.vy > 70 ? -b.vy * (s.wx === 1 ? .66 : .8) : Math.min(0, b.vy); /* yerden kalkan şutu kesme */ }
+    if (b.y > G - BR) { b.y = G - BR; if (b.vy > 90) ev.push('sek'); if (b.vy > 170) { const yol = b.vx > 0 ? W - GW - b.x : b.x - GW; const sk = !b.t && b.vy > 430 && Math.abs(b.vx) > 90 && yol > 0 ? seken(b.vx, b.vy, yol) : null; if (sk) { b.vx *= sk[0]; b.vy *= sk[1] / (s.wx === 1 ? .66 : .8); } else b.vx *= b.t ? .85 : yol < 340 ? .65 : .8; b.t = 1; } /* ilk sekişte biraz yavaşlar ama kaleye doğru yoluna devam eder */ else b.vx *= s.wx === 1 ? .96 : .985; if (s.wx === 1) b.vx *= .995; b.vy = b.vy > 70 ? -b.vy * (s.wx === 1 ? .66 : .8) : Math.min(0, b.vy); /* yerden kalkan şutu kesme */ }
     if (b.y < BR) { b.y = BR; b.vy = Math.abs(b.vy) * .8; }
     // duvar: açanın kalesini kapatır
     for (const e of [0, 1]) if (s.p[e].wall) { const wx = e ? W - GW - 12 : GW + 12, inside = e ? b.x > wx - BR : b.x < wx + BR; if (inside && b.y > G - GH - 24) { b.x = e ? wx - BR : wx + BR; b.vx = (e ? -1 : 1) * Math.max(160, Math.abs(b.vx) * .75); ev.push('tugla'); } }
