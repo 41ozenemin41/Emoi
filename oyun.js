@@ -109,7 +109,7 @@ function tick() {
     if (!stand && (!g.intro || ctx.currentTime > g.intro.end - 7)) { fans(true, g.intro ? 6 : 1); if (g.intro) { const v = g.intro.v.gain, n = ctx.currentTime; v.cancelScheduledValues(n); v.setValueAtTime(.36, n); v.linearRampToValueAtTime(.0001, n + 6); } }
   }
 }
-function stars(n) { store.set('yildiz', store.get('yildiz', 0) + n); if (Net.on) Net.ask({ t: 'yildiz', v: store.get('yildiz', 0) }); }
+function stars(n) { store.set('yildiz', Math.max(0, store.get('yildiz', 0) + n)); if (Net.on) Net.ask({ t: 'yildiz', v: store.get('yildiz', 0) }); }
 function finish() {
   g.done = true; const [a, b] = g.me === 1 ? [...g.s.s].reverse() : g.s.s, seyir = g.me < 0, won = seyir || a > b; burn(false); g.intro?.off(); if (stand) stand.v.gain.setTargetAtTime(.12, ctx.currentTime, .2);
   if (won) { g.final?.off(.12); clip('kazan', .8); g.bits = Kafa.confetti(); if (!seyir && !g.m?.turnuva) stars(1); /* turnuvada yıldız sonunda verilir */ } else if (g.final) g.final.v.gain.setTargetAtTime(.95, ctx.currentTime, .2); else clip('macsonu', .9, { loop: true });
