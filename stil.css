@@ -85,3 +85,4 @@ html.don body{position:fixed;top:0;left:100vw;width:100dvh;height:100vw;min-heig
 html.don #cevir{display:none}
 #ikili{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#tam{margin-top:12px;min-height:40px;padding:6px 18px;font-size:15px}#ust svg{width:19px;height:19px}
 #ekle{position:fixed;z-index:10;border-radius:0;background:#0a1417;align-content:safe center;overflow:auto}#ekle ol{text-align:start;padding-left:22px;display:grid;gap:8px;max-width:34ch}#ekle p{max-width:38ch;color:#b9c6cc;font-size:15px}
+#guc.sev button{background:#7fdcdcd9;color:#0b2b2d}#guc.sev button.sec{background:#ffe08a;color:#33290a}

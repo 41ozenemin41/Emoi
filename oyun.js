@@ -99,7 +99,8 @@ function tick() {
   if (!g.sim) { let n = 0; while (g.acc >= Kafa.DT) { g.acc -= Kafa.DT; n++; } g.s = Net.guest(g.s, key, n, g.me); if (g.me >= 0) Net.push(null, key); if (g.over && g.s.f === 3) return finish(); }
   else { const all = g.extra || []; g.extra = null; let end = g.s.f === 3; const inp = g.net ? g.ids.map((id, i) => (i === g.me ? key : Net.keysOf(id))) : null; while (g.acc >= Kafa.DT && !end) { g.acc -= Kafa.DT; const ev = Kafa.step(g.s, inp || [key, Kafa.bot(g.s, 1, LEVEL[pick.zor])]); sounds(ev); all.push(...ev); end = g.s.f === 3; } if (g.net) { if (all.length) Net.cast({ t: 'ses', e: all, s: end ? Kafa.pack(g.s) : null, sk: g.s.s }); Net.push(g.s, inp); } if (end) return finish(); }
   const e = g.s.p[g.me]?.e || 0, on = g.s.f === 1 && e >= 100; $('guc').style.setProperty('--e', Math.min(100, e) + '%'); if (on !== g.on) { g.on = on; if (on) blip(660, 990, .16, .07, 'triangle'); }
-  { const u = g.s.p[g.me]?.u || 0; [...$('guc').children].forEach((b, i) => { const bit = !!(u & 2 << i) || (i === 1 && g.s.h === 3); if (b.disabled !== bit) b.disabled = bit; b.classList.toggle('on', on && !bit); }); }
+  { const sev = g.s.f === 2 && !!g.s.p[g.me]?.sv; if (sev !== g.sev) { g.sev = sev; $('guc').classList.toggle('sev', sev); [...$('guc').children].forEach((b, i) => { b.lastChild.textContent = sev ? SEVINC[i] : Kafa.POWER[i + 1]; }); }
+    const u = sev ? 0 : g.s.p[g.me]?.u || 0; [...$('guc').children].forEach((b, i) => { const bit = !sev && (!!(u & 2 << i) || (i === 1 && g.s.h === 3)); b.classList.toggle('sec', sev && g.s.p[g.me].sv === i + 1); if (b.disabled !== bit) b.disabled = bit; b.classList.toggle('on', on && !bit); }); }
   if (g.s.f && !g.said.son && (g.s.h === 3 || g.s.h === 2 && g.s.c < 30)) { g.said.son = 1; g.final = clip('macsonu', .75, { rise: 1.5, loop: true }); }
   if (g.s.f === 0 && g.s.t > Kafa.INTRO) { const k = Kafa.INTRO + Kafa.KOREO - g.s.t, one = (n, at, f) => { if (k >= at && !g.said[n]) { g.said[n] = 1; f(); } }; one('k1', 1.7, () => clip('gol', .4, { bus: crowd })); one('k3', 8, () => { blip(120, 38, .4, .4); clip('gol', .5, { bus: crowd }); }); }
   if (g.s.f === 0) { const t = Kafa.INTRO - g.s.t; Kafa.ENTER.forEach((x, i) => { if (!g.said[i] && t >= x + .4) { g.said[i] = 1; if (t < x + 1.5) { blip(120, 38, .5, .5); blip(240, 60, .2, .2); } } }); const n = Math.ceil(g.s.t); if (n <= 3 && g.said.n !== n) { g.said.n = n; blip(620, 600, .2, .13, 'square'); blip(75, 40, .3, .4); } }
@@ -121,7 +122,7 @@ let lastN = {}; function sounds(ev) {
   const n = ctx.currentTime; for (const e of ev) {
     if (n - (lastN[e] ?? -1) < .07) continue; lastN[e] = n;
     if (e === 'kafa') blip(210, 120, .1, .2); if (e === 'vur') blip(150, 60, .14, .34); if (e === 'sek') blip(120, 80, .07, .12); if (e === 'direk') blip(880, 700, .16, .1, 'triangle'); if (e === 'zipla') blip(300, 480, .08, .05); if (e === 'tugla') blip(170, 90, .1, .22);
-    if (e === 'direk') buzz(35, 6); if (e.startsWith('catlak')) { blip(2400, 1100, .08, .16, 'square'); blip(900, 300, .1, .14, 'triangle'); if (+e[6] === g.me) buzz(30, 3); } if (e.startsWith('coz')) { for (const t of [0, .05, .11]) blip(3000 - t * 9000, 900, .16, .1, 'triangle', t); blip(300, 80, .18, .2); if (+e[3] === g.me) buzz(80, 8); }
+    if (e === 'sevin') [523, 659, 784].forEach((f, i) => blip(f, f * 1.02, .13, .09, 'triangle', i * .08)); if (e === 'direk') buzz(35, 6); if (e.startsWith('catlak')) { blip(2400, 1100, .08, .16, 'square'); blip(900, 300, .1, .14, 'triangle'); if (+e[6] === g.me) buzz(30, 3); } if (e.startsWith('coz')) { for (const t of [0, .05, .11]) blip(3000 - t * 9000, 900, .16, .1, 'triangle', t); blip(300, 80, .18, .2); if (+e[3] === g.me) buzz(80, 8); }
     if (e === 'duduk') for (const t of [0, .16]) { blip(2300, 2250, .13, .06, 'square', t); blip(2380, 2340, .13, .05, 'square', t); } if (e === 'sure') for (const t of [0, .28]) blip(2300, 2200, .24, .06, 'square', t);
     if (e === 'buz') { blip(1900, 700, .35, .09, 'triangle'); blip(2600, 1500, .25, .05, 'sine', .05); } if (e === 'ek') { blip(420, 840, .3, .1, 'triangle'); blip(560, 1120, .35, .09, 'triangle', .28); } if (e === 'dev') [160, 220, 300].forEach((f, i) => blip(f, f * 1.2, .14, .16, 'square', i * .09)); if (e === 'duvar') blip(90, 45, .3, .4);
     if (e === 'gol') { g.miss = 0; if (!ev.includes('bitti')) clip('gol', .95, { bus: crowd }); }
@@ -132,6 +133,7 @@ let lastN = {}; function sounds(ev) {
 
 /* ---------- Tuşlar ve düğmeler ---------- */
 const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'j', KeyW: 'j', Space: 'k', ArrowDown: 'd', KeyS: 'd' };
+const SEVINC = ['Takla', 'Dans', 'Kayma', 'Uçak'];
 let pwT = 0; function cast(w) { key.w = w; clearTimeout(pwT); pwT = setTimeout(() => { key.w = 0; }, 160); }
 document.addEventListener('keydown', (e) => { if (!g || g.done || e.target.tagName === 'INPUT' || e.ctrlKey || e.altKey || e.metaKey) return; const k = KEY[e.code], w = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (w && !e.repeat) cast(+w[1]); if (k) { key[k] = true; e.preventDefault(); } });
 document.addEventListener('keyup', (e) => { const k = KEY[e.code]; if (k) key[k] = false; }); window.addEventListener('blur', () => release());
