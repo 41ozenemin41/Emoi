@@ -91,3 +91,5 @@ html.don #cevir{display:none}
 #sonYazi{white-space:pre-line}#oyun:has(#son:not([hidden]))~#sohbet{display:none}
 html,body{touch-action:pan-x pan-y}#oyun,#oyun *{touch-action:none}#son,#son *{touch-action:pan-y}
 .heads{container-type:inline-size}.heads button{font-size:min(15px,3.35cqw);letter-spacing:-.01em;overflow:hidden}
+#menu h1{text-wrap:balance}@media (orientation:portrait){#menu header h1{font-size:clamp(22px,6.6vw,32px)}}
+@media (orientation:portrait){body:has(#mik:not([hidden])) #menu header h1{font-size:clamp(17px,5.6vw,28px);margin-left:56px}}
