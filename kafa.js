@@ -5,7 +5,7 @@ const Kafa = (() => {
   let GH = 170; const kale = (s) => { GH = s.hard ? 140 : 170; }; // kale boyu: finalde daha küçük
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
   // Herkesin toplam puanı eşit (30): hız, zıplama, şut, kafa vuruşu. Güçler herkeste aynı.
-  const STAT = { emin: [8, 7, 8, 7], ramazan: [6, 6, 10, 8], hamza: [5, 7, 8, 10], omer: [8, 10, 5, 7], fatih: [10, 8, 6, 6], safa: [7, 7, 8, 8] }, EVEN = [7.5, 7.5, 7.5, 7.5], mul = (v, k) => 1 + (v - 7.5) * k;
+  const STAT = { emin: [8, 7, 8, 7], ramazan: [6, 6, 10, 8], hamza: [5, 7, 8, 10], omer: [8, 10, 5, 7], fatih: [10, 8, 6, 6], safa: [7, 7, 8, 8], samed: [7, 9, 7, 7] }, EVEN = [7.5, 7.5, 7.5, 7.5], mul = (v, k) => 1 + (v - 7.5) * k;
   const POWER = { 1: 'Buz', 2: 'Ek süre', 3: 'Dev kafa', 4: 'Duvar' }, FILL = 100 / 11, LONG = { ice: 4, fire: 5, big: 5, wall: 4 };
   const spot = (i, o) => ({ x: i ? 760 : 240, y: G, vx: 0, vy: 0, k: 0, hit: false, held: false, lo: false, jk: false, e: o ? o.e : 30, ice: 0, fire: 0, big: 0, wall: 0, sv: 0, cr: 0, m: o ? o.m : 0, u: o ? o.u : 0 }); // cr: buzdaki çatlak, m: basılı tuşlar
   // // u: kullanılan güçler

@@ -1,7 +1,7 @@
 'use strict';
 // Telefon sürümü, tek başına oynanır: menü, tuşlar, bilgisayar rakip ve sesler. Oyunun kuralları ve çizimi kafa.js'te.
 const $ = (id) => document.getElementById(id), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kafatopu.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kafatopu.' + k, JSON.stringify(v)); } catch {} } };
-const HEADS = { emin: 'Emoi', ramazan: 'Rambo', hamza: 'HMZ', omer: 'Omar', fatih: 'Fati', safa: 'Safa' }, LEVEL = { Kolay: .35, Normal: .7, Zor: .95 }, imgs = {};
+const HEADS = { emin: 'Emoi', ramazan: 'Rambo', hamza: 'HMZ', omer: 'Omar', fatih: 'Fati', safa: 'Safa', samed: 'SaMeD' }, LEVEL = { Kolay: .35, Normal: .7, Zor: .95 }, imgs = {};
 const pick = { ben: store.get('ben', 'emin'), rakip: store.get('rakip', 'hamza'), zor: store.get('zor', 'Normal') };
 if (!Object.hasOwn(HEADS, pick.ben)) pick.ben = 'emin'; if (!Object.hasOwn(HEADS, pick.rakip)) pick.rakip = 'hamza'; if (!Object.hasOwn(LEVEL, pick.zor)) pick.zor = 'Normal';
 const faces = (c) => imgs[c] ||= Object.fromEntries(['normal', 'sevinc', 'kizgin'].map((m) => { const i = new Image(); i.src = `kafa/${c}-${m}.webp`; return [m, i]; }));

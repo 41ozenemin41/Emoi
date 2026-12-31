@@ -90,3 +90,4 @@ html.don #cevir{display:none}
 #tahmin{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(68px + var(--sb));display:grid;justify-items:center;gap:6px;padding:10px 16px;border-radius:24px;background:#101a28e6;box-shadow:inset 0 0 0 1px #ffffff1f;font-size:15px}#tahmin small{color:#b9c6cc;font-size:12.5px}#tahminB{display:flex;gap:8px}#tahminB button{display:flex;align-items:center;gap:8px;padding:4px 16px 4px 8px;min-width:112px}#tahminB img{height:34px}
 #sonYazi{white-space:pre-line}#oyun:has(#son:not([hidden]))~#sohbet{display:none}
 html,body{touch-action:pan-x pan-y}#oyun,#oyun *{touch-action:none}#son,#son *{touch-action:pan-y}
+.heads{container-type:inline-size}.heads button{font-size:min(15px,3.35cqw);letter-spacing:-.01em;overflow:hidden}
