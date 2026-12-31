@@ -1,7 +1,7 @@
 'use strict';
 // Kafa topu: iki koca kafa, bir top, beş gol. Oyunun kuralları ve çizimi; bağlantı duello.js'te.
 const Kafa = (() => {
-  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, KOREO = 14, FLARE = 6, SEVIN = 3, MOLA = 10, FLY = 1.3, DT = 1 / 120, GW = 84, R = 37, BR = 17, TAU = Math.PI * 2;
+  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, KOREO = 14, FLARE = 6, SEVIN = 3, MOLA = 10, FLY = 1.3, DT = 1 / 120, GW = 84, R = 37, BR = 17, TAU = Math.PI * 2, BG = 1300;
   let GH = 170; const kale = (s) => { GH = s.hard ? 140 : 170; }; // kale boyu: finalde daha küçük
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
   // Herkesin toplam puanı eşit (30): hız, zıplama, şut, kafa vuruşu. Güçler herkeste aynı.
@@ -32,7 +32,7 @@ const Kafa = (() => {
     kale(s);
     const ev = []; s.n++; if (s.f === 3) return ev;
     if (s.f !== 1) { s.t -= DT; if (s.f > 5) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 4) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 0) { if (s.t <= 0) { s.f = 1; ev.push('duduk'); } return ev; } if (s.t <= 0) { if (s.f === 5) { s.c = s.h === 2 ? HALF : 0; s.last = 0; } serve(s, s.last); s.f = 1; ev.push('duduk'); return ev; } }
-    const b = s.b, up = (o, d, st) => { o.jk = true; b.t = 0; b.vy = -820 * mul(st[3], .015); b.vx = d * (150 + Math.abs(o.vx) * .25); }; if (s.f === 1 && s.host) { const f = s.fl; f.play += DT; if (f.at && (f.at -= DT) <= 0) { f.at = 0; f.n++; if (!f.el) f.oto = 1; f.el = 0; f.last = f.play; f.c = Math.random() * 3 | 0; f.x = 260 + Math.random() * 480; s.f = 4; s.t = FLARE + FLY; ev.push('mesale'); return ev; } }
+    const b = s.b, up = (o, d, st) => { o.jk = true; b.t = 0; b.vy = -912 * mul(st[3], .015); b.vx = d * (150 + Math.abs(o.vx) * .25); }; if (s.f === 1 && s.host) { const f = s.fl; f.play += DT; if (f.at && (f.at -= DT) <= 0) { f.at = 0; f.n++; if (!f.el) f.oto = 1; f.el = 0; f.last = f.play; f.c = Math.random() * 3 | 0; f.x = 260 + Math.random() * 480; s.f = 4; s.t = FLARE + FLY; ev.push('mesale'); return ev; } }
     if (s.f === 1) s.fog = Math.max(0, s.fog - DT);
     if (s.f === 1 && s.h < 3 && (s.c -= DT) <= 0) { s.c = 0; s.h++; s.fog = 0; ev.push('sure'); if (s.h === 3 && s.s[0] !== s.s[1]) { s.f = 3; s.t = 0; ev.push('bitti'); } else { s.f = 5; s.t = 3.5; s.last = 0; } return ev; } // yarı bitti; ikinci yarı berabereyse altın gol
     s.p.forEach((p, i) => {
@@ -43,21 +43,23 @@ const Kafa = (() => {
       // Gol sevinci: atan 1-4 ile seçer, seçmezse biri kendiliğinden gelir
       const w = (inp[i] || {}).w; if (s.f === 2 && s.host && p.sv) { /* 9: seçmesi bekleniyor */ const v = w || (p.sv === 9 && s.t < SEVIN - .9 ? 1 + s.n % 4 : p.sv); if (v !== p.sv) { p.sv = v; ev.push('sevin'); } }
       if (w && s.f === 1 && p.e >= 100 && !p.ice && !(p.u & 1 << w) && !(w === 2 && s.h === 3)) { p.e = 0; p.u |= 1 << w; /* her güç maçta bir kere */ if (w === 1) { o.ice = LONG.ice; o.cr = 0; ev.push('buz'); } if (w === 2) { s.c += EXTRA; s.fog = EXTRA; ev.push('ek'); } if (w === 3) { p.big = LONG.big; ev.push('dev'); } if (w === 4) { p.wall = LONG.wall; ev.push('duvar'); } }
-      const u = s.f === 2 || p.ice ? {} : inp[i] || {}, want = ((u.r ? 1 : 0) - (u.l ? 1 : 0)) * 345 * mul(st[0], .022) * (s.wx === 1 ? .93 : 1) * ((u.l && i === 0) || (u.r && i === 1) ? 1.18 : 1), /* geri koşu biraz daha hızlı */ ground = p.y >= G; p.vx += (want - p.vx) * (ground ? (s.wx === 2 ? .055 : .16) : /* yağmurda çim kayar */ .07);
+      const u = s.f === 2 || p.ice ? {} : inp[i] || {}, want = ((u.r ? 1 : 0) - (u.l ? 1 : 0)) * 358 * mul(st[0], .022) * (s.wx === 1 ? .93 : 1) * ((u.l && i === 0) || (u.r && i === 1) ? ((b.x - p.x) * (i ? -1 : 1) < 20 ? 1.55 : 1.34) : 1), /* geri koşu hızlı, top arkana geçtiyse daha da hızlı */ ground = p.y >= G; p.vx += (want - p.vx) * (ground ? (s.wx === 2 ? .055 : .16) : /* yağmurda çim kayar */ .07);
       if (u.j && ground) { p.vy = -690 * mul(st[1], .045); ev.push('zipla'); } p.vy += 1750 * DT; p.x = cl(p.x + p.vx * DT, 46, W - 46); p.y += p.vy * DT; if (p.y > G) { p.y = G; p.vy = 0; }
       if (p.k > 0) p.k = Math.max(0, p.k - DT / .24); else if ((u.k || u.d) && !p.held) { p.k = 1; p.hit = false; p.lo = !!u.d && ground; p.va = !ground; } p.held = !!(u.k || u.d);
       if (ground) p.jk = false; else if (u.j && !p.jk && !p.k && Math.hypot(b.x - (p.x + (i ? -34 : 34)), b.y - (p.y - 28)) < 62) { up(p, i ? -1 : 1, st); ev.push('vur'); } // zıplarken top ayağa gelirse de yukarı dikilir
     });
     const [p, q] = s.p, gap = q.x - p.x, dy = Math.abs(p.y - q.y), RR = R * (size(p) + size(q)); if (dy < RR * .9 && Math.abs(gap) < RR) { const m = (RR - Math.abs(gap)) / 2 * (gap < 0 ? -1 : 1); p.x = cl(p.x - m, 46, W - 46); q.x = cl(q.x + m, 46, W - 46); }
-    b.vy += 1050 * DT; b.vx *= 1 - .12 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.a += b.vx * DT / BR;
+    b.vy += BG * DT; b.vx *= 1 - .12 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.a += b.vx * DT / BR;
     let press = 0; s.p.forEach((o, i) => {
       const d = i ? -1 : 1, st = s.st[i], [hx, hy] = head(o), [fx, fy] = foot(o, i), burn = () => { if (o.fire && s.f === 1) { o.fire = 0; b.f = 1.6; b.vx = d * Math.max(1150, Math.abs(b.vx) * 1.7); b.vy *= .45; ev.push('alev'); } };
-      if (o.k > .15 && !o.hit && Math.hypot(b.x - fx, b.y - fy) < (o.va ? 40 : 29) + BR) { o.hit = true; b.t = 0; const low = b.y > fy - 12; b.vx = d * ((o.lo ? 760 : o.va ? 720 : 610) + Math.abs(o.vx) * .45) * mul(st[2], .035); if (o.lo) { b.y = Math.max(b.y, G - BR - 14); b.vy = 60; } /* yerden: çimi yalayıp gider */ else if (o.va) b.vy = low ? -210 : -50; /* havada: vole */ else b.vy = -Math.sqrt(2100 * Math.max(24, b.y - (G - 118))); /* vur: hep orta yükseklikten */ ev.push('vur'); burn(); }
+      if (o.k > .15 && !o.hit && Math.hypot(b.x - fx, b.y - fy) < (o.va ? 40 : 29) + BR) { o.hit = true; b.t = 0; const low = b.y > fy - 12; b.vx = d * ((o.lo ? 760 : o.va ? 720 : 610) + Math.abs(o.vx) * .45) * mul(st[2], .035); if (o.lo) { b.y = Math.max(b.y, G - BR - 14); b.vy = 60; } /* yerden: çimi yalayıp gider */ else if (o.va) b.vy = low ? -210 : -50; /* havada: vole */ else b.vy = -Math.sqrt(2 * BG * Math.max(24, b.y - (G - 110))); /* vur: hep orta yükseklikten */ ev.push('vur'); burn(); }
       // Zıplayan kafa topu dimdik yukarı diker: top tavana çarpar, yukarıdan yere seker
-      if (bounce(b, hx, hy, R * size(o), o.vx, o.vy, .62 * mul(st[3], .045), 45)) { if (o.y < G && !o.jk && !o.k && b.y < hy + 8) up(o, d, st); ev.push('kafa'); if ((b.x - hx) * d > 0) burn(); } const at = b.x; if (bounce(b, o.x, o.y - 14, 18, o.vx, o.vy, .4, 0) || Math.abs(at - o.x) < R + BR + 4 && b.y > o.y - 90) press++;
+      // Kurtarış: kaleye giden topa kafa biraz daha uzanır; geri koşarken arkadan dokunursan top kaleye itilmez, havalanır
+      const geri = (b.x - hx) * d < 0 && o.vx * d < -60, uzan = b.vx * d < -120 ? 6 : 0;
+      if (bounce(b, hx, hy, R * size(o) + uzan, o.vx, o.vy, .62 * mul(st[3], .045), 45)) { if (o.y < G && !o.jk && !o.k && b.y < hy + 8) up(o, d, st); ev.push('kafa'); if ((b.x - hx) * d > 0) burn(); if (geri && s.f === 1) { b.vx *= .3; b.vy = Math.min(b.vy, -470); b.t = 1; } } const at = b.x; if (bounce(b, o.x, o.y - 14, 18, o.vx, o.vy, .4, 0) || Math.abs(at - o.x) < R + BR + 4 && b.y > o.y - 90) press++;
     });
     if (press === 2 && Math.abs(q.x - p.x) < RR + 14) { b.y = Math.min(b.y, Math.min(head(p)[1] - R * size(p), head(q)[1] - R * size(q)) - BR); b.vy = -560; b.vx = (W / 2 - b.x) * .35; ev.push('kafa'); } // iki kişinin arasında sıkışan top yukarı fırlar
-    if (b.y > G - BR) { b.y = G - BR; if (b.vy > 90) ev.push('sek'); if (b.vy > 170) { const yol = b.vx > 0 ? W - GW - b.x : b.x - GW; b.vx *= b.t ? .85 : yol < 300 ? .22 : .74; b.t = 1; } /* vuruştan sonraki ilk sekişte kaleye yakınsa top tutunur: tek sekişle içeri dalmaz */ else b.vx *= s.wx === 1 ? .96 : .985; if (s.wx === 1) b.vx *= .995; b.vy = b.vy > 70 ? -b.vy * (s.wx === 1 ? .66 : .8) : Math.min(0, b.vy); /* yerden kalkan şutu kesme */ }
+    if (b.y > G - BR) { b.y = G - BR; if (b.vy > 90) ev.push('sek'); if (b.vy > 170) { const yol = b.vx > 0 ? W - GW - b.x : b.x - GW; b.vx *= b.t ? .85 : yol < 300 ? .22 : .8; b.t = 1; } /* vuruştan sonraki ilk sekişte kaleye yakınsa top tutunur: tek sekişle içeri dalmaz */ else b.vx *= s.wx === 1 ? .96 : .985; if (s.wx === 1) b.vx *= .995; b.vy = b.vy > 70 ? -b.vy * (s.wx === 1 ? .66 : .8) : Math.min(0, b.vy); /* yerden kalkan şutu kesme */ }
     if (b.y < BR) { b.y = BR; b.vy = Math.abs(b.vy) * .8; }
     // duvar: açanın kalesini kapatır
     for (const e of [0, 1]) if (s.p[e].wall) { const wx = e ? W - GW - 12 : GW + 12, inside = e ? b.x > wx - BR : b.x < wx + BR; if (inside && b.y > G - GH - 24) { b.x = e ? wx - BR : wx + BR; b.vx = (e ? -1 : 1) * Math.max(160, Math.abs(b.vx) * .75); ev.push('tugla'); } }
