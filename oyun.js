@@ -30,7 +30,7 @@ function menu() {
 /* ---------- Sesler ---------- */
 let ctx = null, out = null, crowd = null, buf = {}, ready = null, noise = null;
 // Ses dosyaları sayfa açılırken inmeye başlar, ilk dokunuşta çözülür
-const SESLER = Object.fromEntries(['ah', 'cikardi-vurdu', 'final', 'giris', 'gol', 'kazan', 'macortasi', 'macsonu'].map((k) => { const p = fetch(`kafa/${k}.mp3`).then((r) => r.arrayBuffer()); p.catch(() => {}); return [k, p]; }));
+const SESLER = Object.fromEntries(['ah', 'final', 'giris', 'gol', 'kazan', 'macortasi', 'macsonu'].map((k) => { const p = fetch(`kafa/${k}.mp3`).then((r) => r.arrayBuffer()); p.catch(() => {}); return [k, p]; }));
 const VOL = (v) => (v / 100) ** 1.5;
 function audio() { // ilk dokunuşta açılır, yoksa telefon sesi engeller
   if (ctx) { ctx.resume(); return ready; } ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); out = ctx.createGain(); out.gain.value = VOL(+$('vol').value); out.connect(ctx.destination); crowd = ctx.createGain(); crowd.gain.value = VOL(+$('volT').value); crowd.connect(out);
@@ -126,7 +126,7 @@ function stars(n) { store.set('yildiz', Math.max(0, store.get('yildiz', 0) + n))
 function finish() {
   g.done = true; const [a, b] = g.me === 1 ? [...g.s.s].reverse() : g.s.s, seyir = g.me < 0, won = seyir || a > b; burn(false); g.intro?.off(); if (stand) stand.v.gain.setTargetAtTime(.12, ctx.currentTime, .2);
   if (won) { g.final?.off(.12); clip('kazan', .8); g.bits = Kafa.confetti(); if (!seyir && !g.m?.turnuva) stars(1); /* turnuvada yıldız sonunda verilir */ } else if (g.final) g.final.v.gain.setTargetAtTime(.95, ctx.currentTime, .2); else clip('macsonu', .9, { loop: true });
-  clip('cikardi-vurdu', 1, { at: .5 }); $('sonBaslik').textContent = seyir ? `${g.who[a > b ? 0 : 1].name} kazandı!` : won ? 'Kazandın!' : 'Kaybettin'; $('sonYazi').textContent = seyir ? `${g.who[0].name} ${a} - ${b} ${g.who[1].name}` : g.m?.turnuva ? `${a} - ${b}` : `${a} - ${b}. ${won ? '+1 yıldız. ' : ''}Toplam yıldızın: ${store.get('yildiz', 0)}`; $('tekrar').hidden = g.net; $('menuye').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Odaya dön' : 'Odadan çık'; if (g.net) Oda.bitti(g.s.s); $('son').hidden = false; $('dur').hidden = true; release();
+  $('sonBaslik').textContent = seyir ? `${g.who[a > b ? 0 : 1].name} kazandı!` : won ? 'Kazandın!' : 'Kaybettin'; $('sonYazi').textContent = seyir ? `${g.who[0].name} ${a} - ${b} ${g.who[1].name}` : g.m?.turnuva ? `${a} - ${b}` : `${a} - ${b}. ${won ? '+1 yıldız. ' : ''}Toplam yıldızın: ${store.get('yildiz', 0)}`; $('tekrar').hidden = g.net; $('menuye').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Odaya dön' : 'Odadan çık'; if (g.net) Oda.bitti(g.s.s); $('son').hidden = false; $('dur').hidden = true; release();
 }
 // Titreşim: Android'de tarayıcı, App Store uygulamasında telefonun kendi titreşimi (iPhone Safari izin vermez, orada ekran titrer)
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
