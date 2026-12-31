@@ -59,7 +59,7 @@ async function start(m) { // m: odadaki maç { ids, h: kafalar, ad: adlar, final
   if (!net && $('basla').disabled) return; $('basla').disabled = true; $('basla').textContent = 'Hazırlanıyor'; await audio(); $('basla').disabled = false; $('basla').textContent = 'Maça başla'; if (net && (!Net.on || start.last !== m)) return; if (!net && Net.on) return; if (g) stop(); if (net) Net.reset(); for (const k in key) key[k] = false; key.w = 0;
   const kt = net ? kits(...(m.g || [0, 0])) : kits(giy, 0), w = (c, n, i) => ({ name: n, tag: n, faces: faces(c), img: null, kit: kt[i] });
   g = { net, m, ids: m?.ids || [], me: net ? m.ids.indexOf(Net.id) : 0, sim: !net || Net.boss, s: Kafa.create(...heads), who: heads.map((c, i) => w(c, names[i], i)), at: performance.now(), acc: 0, bits: null, junk: [], miss: 0, missAt: 0, said: {}, done: false, raf: 0, timers: [] };
-  g.s.host = g.sim; g.s.hard = m?.final ? 1 : 0; if (m?.kisa) g.s.t = 3; g.intro = m?.kisa || m?.ara ? null : clip('giris', .8); $('menu').hidden = true; $('son').hidden = $('mola').hidden = true; $('dur').hidden = false; $('oyun').hidden = false; $('gec').hidden = !!(m?.kisa || m?.ara) || (net && g.me < 0 && !g.sim); $('oyun').classList.toggle('seyirci', g.me < 0); $('seyir').hidden = g.me >= 0; $('sonTablo').hidden = true; Oda.maca(); document.activeElement?.blur();
+  g.s.host = g.sim; g.s.hard = m?.final ? 1 : 0; g.s.wx = m?.hava | 0; g.s.cup = m?.kupa || ''; if (m?.kisa) g.s.t = 3; g.intro = m?.kisa || m?.ara ? null : clip('giris', .8); $('menu').hidden = true; $('son').hidden = $('mola').hidden = true; $('dur').hidden = false; $('oyun').hidden = false; $('gec').hidden = !!(m?.kisa || m?.ara) || (net && g.me < 0 && !g.sim); $('oyun').classList.toggle('seyirci', g.me < 0); $('seyir').hidden = g.me >= 0; $('sonTablo').hidden = true; Oda.maca(); document.activeElement?.blur();
   const loop = () => { if (!g) return; tick(); if (!g) return; Kafa.draw($('pic'), g.sim ? g.s : Net.shown(g.s, g.dt || 0), g.who, g.bits, g.junk); g.raf = requestAnimationFrame(loop); }; loop();
 }
 function stop() { if (!g) return; cancelAnimationFrame(g.raf); g.timers.forEach(clearTimeout); g = null; quiet(); }
@@ -88,10 +88,14 @@ function finish() {
   if (won) { g.final?.off(.12); clip('kazan', .8); g.bits = Kafa.confetti(); if (!seyir && !g.m?.turnuva) stars(1); /* turnuvada yıldız sonunda verilir */ } else if (g.final) g.final.v.gain.setTargetAtTime(.95, ctx.currentTime, .2); else clip('macsonu', .9, { loop: true });
   clip('cikardi-vurdu', 1, { at: .5 }); $('sonBaslik').textContent = seyir ? `${g.who[a > b ? 0 : 1].name} kazandı!` : won ? 'Kazandın!' : 'Kaybettin'; $('sonYazi').textContent = seyir ? `${g.who[0].name} ${a} - ${b} ${g.who[1].name}` : g.m?.turnuva ? `${a} - ${b}` : `${a} - ${b}. ${won ? '+1 yıldız. ' : ''}Toplam yıldızın: ${store.get('yildiz', 0)}`; $('tekrar').hidden = g.net; $('menuye').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Odaya dön' : 'Odadan çık'; if (g.net) Oda.bitti(g.s.s); $('son').hidden = false; $('dur').hidden = true; release();
 }
+// Titreşim: Android'de tarayıcı, App Store uygulamasında telefonun kendi titreşimi (iPhone Safari izin vermez, orada ekran titrer)
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+function buzz(ms, pow) { if (!calm.matches) Kafa.shake(pow); const h = window.Capacitor?.Plugins?.Haptics; try { if (h) h.impact({ style: ms > 60 ? 'HEAVY' : 'MEDIUM' }).catch(() => {}); else navigator.vibrate?.(ms); } catch {} }
 let lastN = {}; function sounds(ev) {
   const n = ctx.currentTime; for (const e of ev) {
     if (n - (lastN[e] ?? -1) < .07) continue; lastN[e] = n;
     if (e === 'kafa') blip(210, 120, .1, .2); if (e === 'vur') blip(150, 60, .14, .34); if (e === 'sek') blip(120, 80, .07, .12); if (e === 'direk') blip(880, 700, .16, .1, 'triangle'); if (e === 'zipla') blip(300, 480, .08, .05); if (e === 'tugla') blip(170, 90, .1, .22);
+    if (e === 'direk') buzz(35, 6); if (e.startsWith('catlak')) { blip(2400, 1100, .08, .16, 'square'); blip(900, 300, .1, .14, 'triangle'); if (+e[6] === g.me) buzz(30, 3); } if (e.startsWith('coz')) { for (const t of [0, .05, .11]) blip(3000 - t * 9000, 900, .16, .1, 'triangle', t); blip(300, 80, .18, .2); if (+e[3] === g.me) buzz(80, 8); }
     if (e === 'duduk') for (const t of [0, .16]) { blip(2300, 2250, .13, .06, 'square', t); blip(2380, 2340, .13, .05, 'square', t); } if (e === 'sure') for (const t of [0, .28]) blip(2300, 2200, .24, .06, 'square', t);
     if (e === 'buz') { blip(1900, 700, .35, .09, 'triangle'); blip(2600, 1500, .25, .05, 'sine', .05); } if (e === 'ek') { blip(420, 840, .3, .1, 'triangle'); blip(560, 1120, .35, .09, 'triangle', .28); } if (e === 'dev') [160, 220, 300].forEach((f, i) => blip(f, f * 1.2, .14, .16, 'square', i * .09)); if (e === 'duvar') blip(90, 45, .3, .4);
     if (e === 'gol') { g.miss = 0; if (!ev.includes('bitti')) clip('gol', .95, { bus: crowd }); }
@@ -107,11 +111,12 @@ document.addEventListener('keydown', (e) => { if (!g || g.done || e.target.tagNa
 document.addEventListener('keyup', (e) => { const k = KEY[e.code]; if (k) key[k] = false; }); window.addEventListener('blur', () => release());
 // Dokunmatik düğmeler: her parmak ayrı izlenir; sol parmağı kaldırmadan sola sağa kaydırmak yeter
 const pads = [...document.querySelectorAll('[data-k]')], fingers = new Map();
-function apply() { const on = new Set(fingers.values()); for (const b of pads) { key[b.dataset.k] = on.has(b.dataset.k); b.classList.toggle('bas', on.has(b.dataset.k)); } }
-function release() { fingers.clear(); for (const k in key) key[k] = false; key.w = 0; apply(); }
-for (const b of pads) b.onpointerdown = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, b.dataset.k); apply(); };
+const tut = {}; // çok kısa dokunuş da sayılsın: tuş en az 60 ms basılı kalır
+function apply() { const on = new Set(fingers.values()), n = performance.now(); for (const k in tut) if (tut[k] > n) on.add(k); for (const b of pads) { key[b.dataset.k] = on.has(b.dataset.k); b.classList.toggle('bas', on.has(b.dataset.k)); } }
+function release() { fingers.clear(); for (const k in tut) delete tut[k]; for (const k in key) key[k] = false; key.w = 0; apply(); }
+for (const b of pads) b.onpointerdown = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, b.dataset.k); if ('jkd'.includes(b.dataset.k)) tut[b.dataset.k] = performance.now() + 60; apply(); };
 $('pad').addEventListener('pointermove', (e) => { const k = fingers.get(e.pointerId); if (k !== 'l' && k !== 'r') return; const a = pads[0].getBoundingClientRect(), b = pads[1].getBoundingClientRect(), n = e.clientX < (a.right + b.left) / 2 ? 'l' : 'r'; if (n !== k) { fingers.set(e.pointerId, n); apply(); } });
-for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { if (fingers.delete(e.pointerId)) apply(); });
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { if (fingers.delete(e.pointerId)) { apply(); setTimeout(apply, 65); } });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running' && !g?.mola) ctx.resume(); }); // telefon araması gibi kesintiden sonra ses geri gelsin
 for (const [w, n] of Object.entries(Kafa.POWER)) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${w}</kbd><span>${n}</span>`; b.onpointerdown = (e) => { e.preventDefault(); cast(+w); }; $('guc').append(b); }

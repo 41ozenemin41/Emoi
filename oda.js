@@ -11,6 +11,8 @@ const Oda = (() => {
   const share = () => Net.all({ t: 'oda', k: list, oyun: !!game }), tell = (m) => Net.all({ t: 'haber', m });
   const playing = (id) => !!g && !g.done && g.ids.includes(id);
 
+  // Turnuvada hava: üçü (açık, kar, yağmur) karışık gelir, arka arkaya aynısı gelmez
+  function hava(t) { if (!t.hava?.length) { const p = [0, 1, 2]; for (let i = 2; i; i--) { const j = Math.random() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; } if (p[0] === t.eski) p.push(p.shift()); t.hava = p; } return t.eski = t.hava.shift(); }
   const kit = (i, y) => (KIYAFET[i] && Number.isInteger(i) && (y | 0) >= KIYAFET[i].y ? i : 0);
 
   /* ---- Odayı kuran: istekler ---- */
@@ -25,13 +27,14 @@ const Oda = (() => {
     if (game.t) Turnuva.leave(game.t, id); const i = g && !g.done ? g.ids.indexOf(id) : -1;
     if (i >= 0) { if (g.mola) Net.all({ t: 'devam' }); g.s.s[1 - i] = g.s.s[i] + 3; g.s.f = 3; g.s.t = 0; g.extra = ['bitti']; } // maçtaki kişi giderse rakibi kazanır
   }
+  const kupaAdi = (t) => clean(t, 18).toLocaleUpperCase('tr');
   function begin() {
     if (game) return; const p = players(); if (p.length < 2) return warn('En az iki kişi "Oynayacağım" demeli.');
-    jokers = new Set(); Net.all({ t: 'joker', v: true }); game = { t: p.length > 2 ? Turnuva.make(p.map((x) => x.id)) : null, ids: p.slice(0, 2).map((x) => x.id), n: 0 }; share(); play();
+    jokers = new Set(); Net.all({ t: 'joker', v: true }); game = { t: p.length > 2 ? Turnuva.make(p.map((x) => x.id)) : null, ids: p.slice(0, 2).map((x) => x.id), n: 0, kupa: p.length > 2 ? kupaAdi($('kupa').value) : '' }; if (game.t) store.set('kupa', clean($('kupa').value, 18)); $('kupa').blur(); share(); play();
   }
   function play() {
     clearTimeout(nextT); if (!game) return; let m = { a: game.ids[0], b: game.ids[1], final: false }; if (game.t) m = Turnuva.next(game.t); if (!m || !who(m.a) || !who(m.b)) return lobby();
-    live = { t: 'mac', ids: [m.a, m.b], h: [who(m.a).kafa, who(m.b).kafa], ad: [ad(m.a), ad(m.b)], g: [who(m.a).g, who(m.b).g], final: !!m.final, turnuva: !!game.t, kisa: game.n++ > 0 && !m.final }; Net.all(live);
+    live = { t: 'mac', ids: [m.a, m.b], h: [who(m.a).kafa, who(m.b).kafa], ad: [ad(m.a), ad(m.b)], g: [who(m.a).g, who(m.b).g], final: !!m.final, turnuva: !!game.t, hava: game.t && !m.final ? hava(game.t) : 0, kupa: game.kupa, kisa: game.n++ > 0 && !m.final }; Net.all(live);
   }
   function lobby() { clearTimeout(nextT); game = null; live = null; Net.all({ t: 'lobi' }); share(); }
   function result(s) { // maç bitti: tabloyu yolla, sıradakini başlat
@@ -61,7 +64,7 @@ const Oda = (() => {
   function message(m) {
     const t = m.t;
     if (t === 'oda' && Array.isArray(m.k)) { list = m.k.slice(0, 10).filter((p) => p && typeof p.id === 'string' && Object.hasOwn(HEADS, p.kafa)).map((p) => ({ id: p.id, u: p.u, ad: clean(p.ad, 14), kafa: p.kafa, y: p.y | 0, g: p.g | 0, rol: p.rol === 'o' ? 'o' : 's' })); Net.Voice.ring(); if (!g) menu(); bar(); }
-    if (t === 'mac' && [m.ids, m.h, m.ad].every((a) => Array.isArray(a) && a.length === 2 && a.every((x) => typeof x === 'string')) && m.h.every((c) => Object.hasOwn(HEADS, c))) { m.ad = m.ad.map((x) => clean(x, 14)); m.g = [0, 1].map((i) => (KIYAFET[m.g?.[i]] ? m.g[i] | 0 : 0)); start(m); if (m.final) chat('FİNAL! Kalelerde kaleci var, gol atmak zor.'); }
+    if (t === 'mac' && [m.ids, m.h, m.ad].every((a) => Array.isArray(a) && a.length === 2 && a.every((x) => typeof x === 'string')) && m.h.every((c) => Object.hasOwn(HEADS, c))) { m.ad = m.ad.map((x) => clean(x, 14)); m.g = [0, 1].map((i) => (KIYAFET[m.g?.[i]] ? m.g[i] | 0 : 0)); m.kupa = kupaAdi(m.kupa); m.hava = [1, 2].includes(m.hava) ? m.hava : 0; start(m); if (m.hava) chat(m.hava === 1 ? 'Karlı maç! Top az sekiyor, koşu ağır.' : 'Yağmurlu maç! Çim kayıyor.'); if (m.final) chat('FİNAL! Kalelerde kaleci var, gol atmak zor.'); }
     if (t === 'lobi') { if (g) $('menuye').onclick(null, true); menu(); }
     if (t === 'dolu') { Net.close(); haber = 'Oda dolu.'; menu(); }
     if (t === 'haber') { const x = clean(m.m, 90); g ? chat(x) : warn(x); }
@@ -73,7 +76,7 @@ const Oda = (() => {
     if (t === 'konus' && m.id !== Net.id) speak(m.id, clean(m.ad, 14), !!m.v);
     if (t === 'sonuc') board(m);
     if (!g?.net) return; if (t === 'mola') pause(null, clean(m.ad, 14) || 'Biri'); if (t === 'devam') unpause(null, true); if (t === 'gec') skip(null, true);
-    if (t === 'ses' && !g.sim && Array.isArray(m.e) && !g.done) { if (Array.isArray(m.sk) && m.sk.every(Number.isInteger)) g.s.s = m.sk.slice(0, 2); const n = Array.isArray(m.s) && Kafa.unpack(m.s); if (n) { n.st = g.s.st; n.hard = g.s.hard; n.host = false; g.s = n; } sounds(m.e.filter((x) => typeof x === 'string').slice(0, 40)); if (n) finish(); }
+    if (t === 'ses' && !g.sim && Array.isArray(m.e) && !g.done) { if (Array.isArray(m.sk) && m.sk.every(Number.isInteger)) g.s.s = m.sk.slice(0, 2); const n = Array.isArray(m.s) && Kafa.unpack(m.s); if (n) { n.st = g.s.st; n.hard = g.s.hard; n.wx = g.s.wx; n.cup = g.s.cup; n.host = false; g.s = n; } sounds(m.e.filter((x) => typeof x === 'string').slice(0, 40)); if (n) finish(); }
   }
   let boardT = 0; function board(m) {
     const box = $('sonTablo'); box.replaceChildren(); clearInterval(boardT); if (Array.isArray(m.tablo)) {
@@ -98,7 +101,7 @@ const Oda = (() => {
     const fr = kim === 'ark', ok = Net.on, me = who(Net.id), n = players().length; for (const [id, k] of [['kPc', 'pc'], ['kArk', 'ark']]) $(id).setAttribute('aria-pressed', kim === k);
     $('hesap').textContent = `★ ${store.get('yildiz', 0)} ${store.get('ad', '')}`; $('pcKutu').hidden = fr; $('oda').hidden = !fr; $('mik').hidden = !ok; $('odaGir').hidden = ok || Net.busy; $('odaKod').hidden = !ok; $('kod').textContent = Net.code === 'EMOI' ? 'Emoi' : Net.code; $('yeniOda').hidden = Net.code !== 'EMOI' || (Net.boss && list.length > 1); $('rol').hidden = !ok; $('kisiler').hidden = !ok; $('odaHaber').textContent = haber;
     $('kisiler').replaceChildren(...(ok ? list : []).map((p) => { const li = document.createElement('li'), i = document.createElement('img'), s = document.createElement('span'), y = document.createElement('small'); li.className = p.rol; i.src = `kafa/${p.kafa}-normal.webp`; i.alt = ''; s.textContent = p.ad; y.textContent = `★ ${p.y}` + (p.rol === 's' ? ' izleyici' : ''); li.append(i, s, y); return li; }));
-    $('rO').setAttribute('aria-pressed', me?.rol === 'o'); $('rS').setAttribute('aria-pressed', me?.rol === 's'); $('basla').hidden = fr && !Net.boss; if (!$('basla').disabled) $('basla').textContent = fr && n > 2 ? `${n}'lü turnuvayı başlat`.replace(/^([3-4])'lü/, "$1'lü").replace("5'lü", "5'li") : 'Maça başla';
+    $('rO').setAttribute('aria-pressed', me?.rol === 'o'); $('rS').setAttribute('aria-pressed', me?.rol === 's'); $('basla').hidden = fr && !Net.boss; $('kupa').hidden = !(fr && Net.boss && n > 2); if (!$('basla').disabled) $('basla').textContent = fr && n > 2 ? `${n}'lü turnuvayı başlat`.replace(/^([3-4])'lü/, "$1'lü").replace("5'lü", "5'li") : 'Maça başla';
     $('bekle').textContent = !fr || !ok ? 'Maç 3 dakika, çok gol atan kazanır.' : n < 2 ? 'Bir oyuncu daha bekleniyor.' : !Net.boss ? 'Oyunu odayı kuran başlatır.' : n > 2 ? 'İlk iki kişi finale kalır. Birinci 5, ikinci 2 yıldız alır.' : 'Maç 3 dakika, çok gol atan kazanır.';
   }
   function maca() { $('jokerSec').hidden = $('yaziF').hidden = true; clearInterval(boardT); bar(); }
@@ -126,4 +129,5 @@ const Oda = (() => {
   if (/^#(EMOI|[A-Z0-9]{5})$/i.test(location.hash)) { kim = 'ark'; davetli = !/^#EMOI$/i.test(location.hash); $('odaYaz').value = location.hash.slice(1).toUpperCase(); haber = davetli ? 'Davet geldi. Kafanı seç, sonra Katıl düğmesine dokun.' : 'Davet geldi. Emoi odasına gir düğmesine dokun.'; if (!davetli) $('odaYaz').value = ''; }
   return { ciz, maca, bitti: (s) => { $('tekrar').hidden = true; if (g.sim) { const x = [...s], me = g; setTimeout(() => { if (g === me) result(x); }, 1200); } }, get list() { return list; }, get game() { return game; } };
 })();
+$('kupa').value = store.get('kupa', ''); $('kupa').onkeydown = (e) => { if (e.key === 'Enter') $('kupa').blur(); };
 menu();
