@@ -82,6 +82,16 @@ function mars() {
   for (const [m, at, len] of [[69, 2, .5], [72, 2.5, .5], [76, 3, .95], [74, 4, .7], [72, 4.75, .25], [77, 5, .95], [74, 6, .45], [76, 6.5, .45], [80, 7, .4], [81, 7.45, 1.7]]) { const n = at * B; ses(m, n, len * B, .055, 'sawtooth', 2600, .05, -4); ses(m, n, len * B, .045, 'square', 1700, .05, 5); }
   return { off(t = .3) { bus.gain.setTargetAtTime(0, ctx.currentTime, t); fb.gain.setTargetAtTime(0, ctx.currentTime, t); setTimeout(() => { bus.disconnect(); fb.disconnect(); }, 3000); } };
 }
+// iPhone hızlı basışı "çift dokun, yakınlaştır" sanmasın
+const sert = { passive: false }; let sonDok = 0;
+for (const id of ['pad', 'guc', 'saha']) $(id).addEventListener('touchstart', (e) => { if (e.cancelable && !e.target.closest('.perde')) e.preventDefault(); }, sert); // bu düğmeler pointerdown ile çalışır
+document.addEventListener('touchend', (e) => { const n = e.timeStamp, hizli = n - sonDok < 350; sonDok = n; const h = e.target; if (!hizli || e.defaultPrevented || !e.cancelable || !h.closest || h.closest('input,#pad,#guc')) return; e.preventDefault(); const b = h.closest('button'); if (b && !b.disabled && b.id !== 'mik') b.click(); }, sert);
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, sert);
+for (const t of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), sert);
+// Yine de yakın kaldıysa eski boyuna döndür
+const gorus = document.querySelector('meta[name=viewport]'), olcu = gorus?.content; let duzT = 0;
+function duzelt() { clearTimeout(duzT); duzT = setTimeout(() => { if (!gorus || !(visualViewport.scale > 1.01) || document.activeElement?.tagName === 'INPUT') return; gorus.content = olcu.replace('initial-scale=1', 'initial-scale=1.0001,minimum-scale=1'); setTimeout(() => { gorus.content = olcu; scrollTo(0, 0); }, 60); }, 250); }
+window.visualViewport?.addEventListener('resize', duzelt);
 // Tam ekran ve yatay oyun. iPhone'da Safari buna izin vermez; orada ana ekrana ekleme anlatılır
 const el = document.documentElement, istek = el.requestFullscreen || el.webkitRequestFullscreen, dolu = () => document.fullscreenElement || document.webkitFullscreenElement;
 const tamVar = !!istek && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), app = !!navigator.standalone || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches || !!window.Capacitor?.isNativePlatform?.();
