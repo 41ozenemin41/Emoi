@@ -1,7 +1,7 @@
 'use strict';
 // Kafa topu: iki koca kafa, bir top, beş gol. Oyunun kuralları ve çizimi; bağlantı duello.js'te.
 const Kafa = (() => {
-  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, KOREO = 14, FLARE = 6, SEVIN = 3, FLY = 1.3, DT = 1 / 120, GW = 84, R = 37, BR = 17, TAU = Math.PI * 2;
+  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, KOREO = 14, FLARE = 6, SEVIN = 3, MOLA = 10, FLY = 1.3, DT = 1 / 120, GW = 84, R = 37, BR = 17, TAU = Math.PI * 2;
   let GH = 170; const kale = (s) => { GH = s.hard ? 140 : 170; }; // kale boyu: finalde daha küçük
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
   // Herkesin toplam puanı eşit (30): hız, zıplama, şut, kafa vuruşu. Güçler herkeste aynı.
@@ -10,7 +10,7 @@ const Kafa = (() => {
   const spot = (i, o) => ({ x: i ? 760 : 240, y: G, vx: 0, vy: 0, k: 0, hit: false, held: false, lo: false, jk: false, e: o ? o.e : 30, ice: 0, fire: 0, big: 0, wall: 0, sv: 0, cr: 0, m: o ? o.m : 0, u: o ? o.u : 0 }); // cr: buzdaki çatlak, m: basılı tuşlar
   // // u: kullanılan güçler
   const size = (p) => 1 + .65 * Math.min(1, p.big * 3); // dev kafa sonunda yumuşakça küçülür
-  // evre: 0 giriş gösterisi, 1 oyun, 2 gol, 3 bitti, 5 devre arası, 4 sahada meşale var, oyun durdu
+  // evre: 0 giriş gösterisi, 1 oyun, 2 gol, 3 bitti, 5 devre arası, 6-7 sakatlık molası (soldaki, sağdaki), 4 sahada meşale var, oyun durdu
   const create = (a, b) => ({ st: [STAT[a] || EVEN, STAT[b] || EVEN], p: [spot(0), spot(1)], b: { x: W / 2, y: 180, vx: 0, vy: 0, a: 0, f: 0 }, s: [0, 0], c: HALF, h: 1, fog: 0, /* h: 1 ve 2 yarılar, 3 altın gol */ f: 0, t: INTRO, host: true, fl: { n: 0, c: 0, x: W / 2, at: 0, play: 0, last: 0 }, n: 0, last: 0, calm: 0 });
   const head = (p) => [p.x, p.y - 17 - R * size(p)], foot = (p, i) => { const d = i ? -1 : 1, u = p.k > 0 ? Math.sin((1 - p.k) * Math.PI) : 0; return p.lo ? [p.x + d * (12 + 50 * u), p.y - 7] : [p.x + d * (14 + 42 * u), p.y - 10 - 26 * u]; };
   // Meşale: yalnız fark 3'ten fazla olunca, maçta bir kere; zamanını yalnızca oyunu yürüten seçer.
@@ -18,6 +18,8 @@ const Kafa = (() => {
   function serve(s, to) { plan(s); s.p = [spot(0, s.p[0]), spot(1, s.p[1])]; s.b = { x: W / 2, y: 180, vx: to ? (to > 0 ? 60 : -60) : 0, vy: 0, a: 0, f: 0 }; s.calm = 0; }
   // İzleyicinin jokeri: birine gol yazar, ama altın golü veremez
   function gift(s, w) { if (s.f !== 1 || s.h === 3) return false; s.s[w]++; s.last = w ? -1 : 1; s.f = 2; s.t = 1.7; return true; }
+  // Sakatlık molası: herkesin maçta bir hakkı var (u'nun 32'lik biti)
+  function mola(s, i) { const p = s.p[i]; if (s.f !== 1 || !p || p.u & 32) return false; p.u |= 32; p.y = G; p.vx = p.vy = p.k = 0; s.f = 6 + i; s.t = MOLA; return true; }
   // İzleyicinin meşalesi: oyun oynanırken hemen atılır
   function torch(s) { if (s.f !== 1) return false; s.fl.at = .001; s.fl.el = 1; return true; }
   // Topu bir daireden sektir. Sekme, vuranın hızından da pay alır.
@@ -29,7 +31,7 @@ const Kafa = (() => {
   function step(s, inp) {
     kale(s);
     const ev = []; s.n++; if (s.f === 3) return ev;
-    if (s.f !== 1) { s.t -= DT; if (s.f === 4) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 0) { if (s.t <= 0) { s.f = 1; ev.push('duduk'); } return ev; } if (s.t <= 0) { if (s.f === 5) { s.c = s.h === 2 ? HALF : 0; s.last = 0; } serve(s, s.last); s.f = 1; ev.push('duduk'); return ev; } }
+    if (s.f !== 1) { s.t -= DT; if (s.f > 5) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 4) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 0) { if (s.t <= 0) { s.f = 1; ev.push('duduk'); } return ev; } if (s.t <= 0) { if (s.f === 5) { s.c = s.h === 2 ? HALF : 0; s.last = 0; } serve(s, s.last); s.f = 1; ev.push('duduk'); return ev; } }
     const b = s.b, up = (o, d, st) => { o.jk = true; b.t = 0; b.vy = -820 * mul(st[3], .015); b.vx = d * (150 + Math.abs(o.vx) * .25); }; if (s.f === 1 && s.host) { const f = s.fl; f.play += DT; if (f.at && (f.at -= DT) <= 0) { f.at = 0; f.n++; if (!f.el) f.oto = 1; f.el = 0; f.last = f.play; f.c = Math.random() * 3 | 0; f.x = 260 + Math.random() * 480; s.f = 4; s.t = FLARE + FLY; ev.push('mesale'); return ev; } }
     if (s.f === 1) s.fog = Math.max(0, s.fog - DT);
     if (s.f === 1 && s.h < 3 && (s.c -= DT) <= 0) { s.c = 0; s.h++; s.fog = 0; ev.push('sure'); if (s.h === 3 && s.s[0] !== s.s[1]) { s.f = 3; s.t = 0; ev.push('bitti'); } else { s.f = 5; s.t = 3.5; s.last = 0; } return ev; } // yarı bitti; ikinci yarı berabereyse altın gol
@@ -254,6 +256,23 @@ const Kafa = (() => {
     if (v === 3) { const u = Math.min(1, t / 1.5), k = 1 - (1 - u) ** 3, X = mx(d * 330 * k); if (u < 1) for (let q = 0; q < 12; q++) { const a = (t * 3 + q / 12) % 1; x.fillStyle = q % 2 ? `rgba(120,200,90,${(1 - a) * (1 - u)})` : `rgba(235,245,230,${.7 * (1 - a) * (1 - u)})`; x.beginPath(); x.arc(p.x + X - d * (14 + a * 70), G + 4 - Math.sin(a * Math.PI) * (12 + rn(q) * 26), 2 + rn(q + 4) * 4, 0, TAU); x.fill(); } return { x: X, y: 9, r: -d * (.5 * Math.min(1, t * 6) + .05 * Math.sin(t * 9)) }; }
     const b = t * 3.1; for (let q = 1; q < 6; q++) { const z = b - q * .16; if (z < 0) break; x.fillStyle = `rgba(255,255,255,${.3 - q * .05})`; x.beginPath(); x.arc(p.x + mx(d * Math.sin(z) * 190), p.y - 45 - Math.abs(Math.sin(z * .9)) * 120, 16 - q * 2, 0, TAU); x.fill(); } return { x: mx(d * Math.sin(b) * 190), y: -Math.abs(Math.sin(b * .9)) * 120, r: d * Math.cos(b) * .55 };
   }
+  // Sakatlık: düşer, sedye gelir, saha kenarına taşınır, tedavi olur, koşarak döner
+  function medic(x, X, Y, z, T, run, k) {
+    x.save(); x.translate(X, Y); x.scale(z, z); x.lineJoin = x.lineCap = 'round'; x.strokeStyle = '#10151c'; const w = run ? Math.sin(T * 15 + k * 2) : 0;
+    x.fillStyle = '#0005'; x.beginPath(); x.ellipse(0, 4, 24, 5, 0, 0, TAU); x.fill(); x.lineWidth = 9; for (const d of [-1, 1]) { x.strokeStyle = '#26406e'; x.beginPath(); x.moveTo(d * 5, -24); x.lineTo(d * 6 + d * w * 11, -2 - Math.max(0, d * w) * 7); x.stroke(); }
+    x.strokeStyle = '#10151c'; x.lineWidth = 2.5; x.fillStyle = '#ff5a36'; x.beginPath(); x.roundRect(-16, -62, 32, 42, 9); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.fillRect(-3, -53, 6, 20); x.fillRect(-10, -46, 20, 6); x.fillStyle = SKIN[k % 5]; x.beginPath(); x.arc(0, -76, 15, 0, TAU); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.beginPath(); x.arc(0, -79, 15.5, Math.PI, TAU); x.fill(); x.stroke(); x.fillStyle = '#e02828'; x.fillRect(-1.6, -92, 3.2, 10); x.fillRect(-5, -88.600, 10, 3.2); x.fillStyle = '#10151c'; for (const d of [-5, 5]) { x.beginPath(); x.arc(d, -73, 1.9, 0, TAU); x.fill(); } x.restore();
+  }
+  function injury(x, s, i, who, T) {
+    const e = MOLA - s.t, p = s.p[i], ez = (a, b) => { const u = cl((e - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, side = i ? 1 : -1, KX = W / 2 + side * 170, KY = 352, out = ez(3, 4.6), back2 = ez(8.3, 9.6), go = out * (1 - back2), X = p.x + (KX - p.x) * go, Y = G + (KY - G) * go, z = 1 - .16 * go, up = ez(2.4, 3) * (1 - ez(7.7, 8.2)), lie = ez(0, .5) * (1 - ez(7.8, 8.3)), carry = e > 3 && e < 4.6;
+    const sx = e < 4.6 ? X + (1 - ez(.7, 2.4)) * side * 720 : KX + ez(8, 9.8) * side * 640, sy = e < 4.6 ? Y : KY, sz = e < 4.6 ? z : .84, here = e > .7 && e < 9.8, run = carry || (e > .7 && e < 2.4) || e > 8;
+    if (here) { medic(x, sx - 88 * sz, sy, sz * 1.12, T, run, 1); x.save(); x.translate(sx, sy - (18 * up + (run ? Math.abs(Math.sin(T * 13)) * 3 : 0)) * sz); x.scale(sz, sz); x.strokeStyle = '#10151c'; x.lineWidth = 8; x.lineCap = 'round'; x.beginPath(); x.moveTo(-84, -6); x.lineTo(84, -6); x.stroke(); x.strokeStyle = '#b9c2cc'; x.lineWidth = 4; x.stroke(); x.fillStyle = '#f4f7fb'; x.strokeStyle = '#10151c'; x.lineWidth = 2.5; x.beginPath(); x.roundRect(-64, -14, 128, 12, 5); x.fill(); x.stroke(); x.fillStyle = '#e02828'; x.fillRect(-3, -13, 6, 10); x.fillRect(-8, -10, 16, 4); x.restore(); }
+    x.save(); x.translate(X, Y - (30 * up + (e > 8.3 && e < 9.6 ? Math.abs(Math.sin(T * 11)) * 14 : 0)) * z); x.scale(z, z); x.translate(0, -34 * lie); x.rotate(-side * -Math.PI / 2 * lie * .94); x.translate(0, 34 * lie); x.translate(0, -G); const q = { ...p, x: 0, y: G, k: 0, big: 0 }; body(x, q, i, who[i].kit); const [a, b] = head(q); x.translate(a, b); face(x, who[i], i, e > 8 ? 'sevinc' : 'kizgin');
+    if (e > 5.2) { x.rotate(-.5); x.fillStyle = '#f3d3ad'; x.strokeStyle = '#8a6238'; x.lineWidth = 1.5; for (const r of [0, Math.PI / 2]) { x.save(); x.translate(12, -26); x.rotate(r); x.beginPath(); x.roundRect(-13, -4.5, 26, 9, 4); x.fill(); x.stroke(); x.restore(); } } x.restore();
+    if (e < 3 && e > .5) for (let k = 0; k < 4; k++) { const n = T * 3.4 + k * TAU / 4; x.fillStyle = SARI; x.font = `900 17px ${FONT}`; x.textAlign = 'center'; x.fillText('★', X - side * -44 + Math.cos(n) * 34, Y - 92 + Math.sin(n) * 9); }
+    if (here) medic(x, sx + 88 * sz, sy + 5, sz * 1.12, T + 1, run, 3);
+    if (e > 4.6 && e < 8) for (let k = 0; k < 14; k++) { const n = (T * .8 + rn(k)) % 1; x.save(); x.globalAlpha = Math.sin(n * Math.PI); x.translate(KX + (rn(k + 4) - .5) * 130, KY - 30 - n * 74); x.fillStyle = k % 2 ? '#7dffa8' : '#fff'; x.fillRect(-2, -6, 4, 12); x.fillRect(-6, -2, 12, 4); x.restore(); }
+    const yazi = e < 3 ? 'SAKATLIK VAR' : e < 8 ? 'TEDAVİ EDİLİYOR' : 'GERİ DÖNÜYOR', nm = (who[i].name || '').toLocaleUpperCase('tr'), n = Math.ceil(s.t); x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 30px ${FONT}`; const w = Math.max(330, x.measureText(yazi).width + 130); x.fillStyle = '#0b1220e6'; x.strokeStyle = '#e02828'; x.lineWidth = 3; x.beginPath(); x.roundRect(W / 2 - w / 2, 128, w, 74, 20); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.fillText(yazi, W / 2 - 26, 156); x.font = `700 17px ${FONT}`; x.fillStyle = '#c4ccd8'; x.fillText(nm, W / 2 - 26, 184); x.font = `900 40px ${FONT}`; x.fillStyle = SARI; x.fillText(n, W / 2 + w / 2 - 40, 167); x.restore();
+  }
   let fogEnd = -9, fogOf = null; function flare(x, s, T) {
     const e = FLARE + FLY - s.t, c = GLOW[s.fl.c] || GLOW[0], X = s.fl.x, Y = 446, u = cl(e / FLY, 0, 1), side = X < W / 2 ? -1 : 1, die = cl((s.t - .5) / 1.8, 0, 1), px = X + (1 - u) * -side * 150, py = Y - (1 - u) * 230 - Math.sin(u * Math.PI) * 70;
     x.save(); x.fillStyle = `rgba(4,6,16,${.42 * u * Math.max(.35, die)})`; x.fillRect(0, 0, W, H); // ışıklar kısılır, sahayı meşale aydınlatır
@@ -353,7 +372,9 @@ const Kafa = (() => {
     cup = s.cup || 'EMOI KUPASI';
     const w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round(w * H / W); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'); const e0 = INTRO - s.t, jolt0 = s.f === 0 ? Math.max(...ENTER.map((t) => (e0 > t + .4 && e0 < t + .8 ? 1 - (e0 - t - .4) / .4 : 0)), e0 > INTRO - 3 ? Math.max(0, 1 - (Math.ceil(s.t) - s.t) * 5) * .7 : 0) * 9 : 0, now0 = performance.now(), jolt = jolt0 + quake(now0); x.setTransform(w / W, 0, 0, w / W, jolt * Math.sin(now0 / 17), jolt * Math.cos(now0 / 13)); if (!back) stage(); if (!rows || koyu !== !!s.hard) { koyu = !!s.hard; kale(s); aglar(); tribun(); fansAt = -1; } const T = performance.now() / 1000;
     if (T - fansAt > .045) { fansAt = T; fansPic ||= layer(W, TOP + 2, () => {}); const y = fansPic.getContext('2d'); y.setTransform(1.6, 0, 0, 1.6, 0, 0); y.drawImage(back, 0, 0, W, TOP + 4); crowd(y, T, s.f === 3 || s.f === 0 || s.f === 4 || (s.f === 2 && s.last) || litter.some((o) => T - o.at < 1.5)); } x.drawImage(fansPic, 0, 0, W, TOP + 2); /* tribün saniyede 20 kare yeter */ x.drawImage(grass, 0, TOP, W, H - TOP); x.drawImage(shade, 0, 0, W, H); x.drawImage(nets[0], 0, 0, 170, H); x.drawImage(nets[1], W - 170, 0, 170, H); const goalIn = s.b.x < GW - 4 || s.b.x > W - GW + 4; if (s.wx) field(x, s.wx, T); if (s.fog > 0 && s.f !== 4) smoke(x, Math.max(0, Math.min(1, s.fog / 1.5, (EXTRA + .4 - s.fog) / 1.5)), T, false); if (goalIn) ball(x, s.b, T); junk(x, litter, T, false);
+    const yarali = s.f > 5 ? s.f - 6 : -1; if (yarali >= 0) injury(x, s, yarali, who, T);
     s.p.forEach((q, i) => {
+      if (i === yarali) return;
       const fall = s.f === 0 ? drop(e0, i) : 1; if (!fall) return; const p = fall < 1 ? { ...q, y: q.y - 420 * (1 - fall * fall) } : q; if (s.f === 0 && e0 > ENTER[i] + .45 && e0 < ENTER[i] + 1.1) { const u = (e0 - ENTER[i] - .45) / .65; x.strokeStyle = `rgba(255,255,255,${.7 * (1 - u)})`; x.lineWidth = 6 * (1 - u) + 1; x.beginPath(); x.ellipse(p.x, G + 8, 30 + u * 120, 7 + u * 26, 0, 0, TAU); x.stroke(); }
       const sv = p.sv % 9 || (s.f === 3 && s.s[i] > s.s[1 - i] ? 2 : 0), po = pose(x, p, i, sv, T); x.save(); if (po) { x.translate(p.x + po.x, p.y - 45 + po.y); x.rotate(po.r); x.scale(po.s || 1, 1); x.translate(-p.x, 45 - p.y); }
       body(x, p, i, who[i].kit); const [a, b] = head(p), up = s.f === 3 ? s.s[i] > s.s[1 - i] : s.f === 2 && s.last ? (s.last > 0) === (i === 0) : null; x.save(); x.translate(a + (up === false ? Math.sin(T * 38) * 2.5 : 0), b - (up && !po ? Math.abs(Math.sin(T * 7)) * 14 : 0)); x.rotate(cl(p.vx / 2600, -.13, .13)); x.scale(size(p), size(p)); if (p.fire) fire(x, 0, 0, R + 8, T, 12); face(x, who[i], i, up === null ? '' : up ? 'sevinc' : 'kizgin'); x.restore(); x.restore();
@@ -361,7 +382,7 @@ const Kafa = (() => {
         for (let c = 0; c < p.cr; c++) { const ox = a + (c ? 16 : -14), oy = b + (c ? 14 : -8); for (const [col, lw] of [['#2b6f96', 5], ['#fff', 2.2]]) { x.strokeStyle = col; x.lineWidth = lw; x.lineJoin = 'bevel'; for (let k = 0; k < 6; k++) { const an = k / 6 * TAU + c + rn(k + c * 9) * .7; let X = ox, Y = oy; x.beginPath(); x.moveTo(X, Y); for (let z = 1; z < 5; z++) { const e = an + (rn(k * 7 + z + c * 31) - .5) * 1.3; X = cl(X + Math.cos(e) * 14, a - q, a + q); Y = cl(Y + Math.sin(e) * 14, b - q, p.y + 4); x.lineTo(X, Y); } x.stroke(); } } }
         x.restore(); x.font = `900 17px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.lineJoin = 'round'; x.strokeStyle = '#0b2b45'; const say = `${3 - p.cr} kere vur, kır!`, Y = b - q - 44; x.strokeText(say, a, Y); x.fillStyle = '#e4f8ff'; x.fillText(say, a, Y); }
     });
-    if (!goalIn) ball(x, s.b, T); junk(x, litter, T, true); for (const e of [0, 1]) { if (s.p[e].wall) wall(x, e, s.p[e].wall); } x.drawImage(nets[2], 0, 0, 170, H); x.drawImage(nets[3], W - 170, 0, 170, H); splinters(x, T); if (s.wx) weather(x, s.wx, T); if (s.f) s.p.forEach((p, i) => tag(x, p, i, who[i].tag || who[i].name));
+    if (!goalIn) ball(x, s.b, T); junk(x, litter, T, true); for (const e of [0, 1]) { if (s.p[e].wall) wall(x, e, s.p[e].wall); } x.drawImage(nets[2], 0, 0, 170, H); x.drawImage(nets[3], W - 170, 0, 170, H); splinters(x, T); if (s.wx) weather(x, s.wx, T); if (s.f) s.p.forEach((p, i) => i !== yarali && tag(x, p, i, who[i].tag || who[i].name));
     if (s.f === 4) flare(x, s, T); else if (T - fogEnd < 2.2 && fogOf) fog(x, fogOf[0], fogOf[1], fogOf[2] + T - fogEnd, .3 * (1 - (T - fogEnd) / 2.2), T); if (s.fog > 0 && s.f !== 4) { const a = Math.min(1, s.fog / 1.5, (EXTRA + .4 - s.fog) / 1.5); smoke(x, Math.max(0, a), T, true); } /* ek süre: kırmızı duman */ if (s.f === 0) intro(x, s, who, T);
     if (s.b.y < 104 && Math.abs(s.b.x - W / 2) < 200) { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(s.b.x, 110); x.lineTo(s.b.x - 9, 124); x.lineTo(s.b.x + 9, 124); x.fill(); } if (s.f || s.t <= INTRO) board(x, s, who);
     const big = (t, z, col = '#fff') => { x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${z}px ${FONT}`; x.lineWidth = z / 8; x.lineJoin = 'round'; x.strokeStyle = '#080c16'; x.strokeText(t, W / 2, 205); x.fillStyle = col; x.fillText(t, W / 2, 205); };
@@ -369,6 +390,6 @@ const Kafa = (() => {
     if (bits) for (const q of bits) { q.x += q.vx; q.y += q.vy; q.vy += .12; q.a += .2; x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.fillStyle = q.c; x.fillRect(-5, -3, 10, 6); x.restore(); }
   }
   const confetti = () => Array.from({ length: 130 }, () => ({ x: W * Math.random(), y: -20 - Math.random() * 260, vx: Math.random() * 2 - 1, vy: 1 + Math.random() * 2.5, a: Math.random() * 6, c: ['#2ec4c6', '#f0803c', '#ffd34d', '#ff6b8a', '#7ddc9a'][Math.random() * 5 | 0] }));
-  return { W, H, HALF, DT, INTRO, KOREO, ENTER, STAT, POWER, create, step, pack, unpack, bot, draw, look, confetti, throwIn, poop, roll, party, gift, torch, shake };
+  return { W, H, HALF, DT, INTRO, KOREO, ENTER, STAT, POWER, create, step, pack, unpack, bot, draw, look, confetti, throwIn, poop, roll, party, gift, torch, shake, mola };
 })();
 if (typeof module !== 'undefined') module.exports = Kafa;

@@ -56,6 +56,7 @@ const Oda = (() => {
     if (boss && t === 'baslat') begin(); if (boss && t === 'yine') play(); if (boss && t === 'lobi') lobby();
     if (g?.net && !g.done && (boss || playing(id))) { if (t === 'mola' && !g.mola) Net.all({ t, ad: p.ad }); if (t === 'devam' && g.mola) Net.all({ t }); if (t === 'gec' && g.s.f === 0) Net.all({ t }); }
     if (t === 'yazi') { const x = clean(m.m, 60); if (!x || now - (last.get(p.u + t) || 0) < WAIT.yazi * 1000) return; last.set(p.u + t, now); return Net.all({ t, ad: p.ad, m: x }); }
+    if (t === 'sakat' && g?.net && !g.done && playing(id)) { if (g.mola || !Kafa.mola(g.s, g.ids.indexOf(id))) return Net.to(id, { t: 'haber', m: 'Mola oyun sürerken, maçta bir kere alınır.' }); (g.extra ||= []).push('sakat'); sounds(['sakat']); return tell(`${p.ad} mola aldı`); }
     if (!g?.net || g.done || playing(id)) return; // buradan sonrası yalnız izleyenlerin hareketleri
     if (t === 'joker') { if (p.rol !== 's' || jokers.has(p.u)) return; const w = m.w === 1 ? 1 : 0; if (g.mola || !Kafa.gift(g.s, w)) return Net.to(id, { t: 'haber', m: g.s.f === 1 ? 'Joker altın golde kullanılamaz.' : 'Joker oyun sürerken kullanılır.' }); jokers.add(p.u); (g.extra ||= []).push('gol'); sounds(['gol']); Net.to(id, { t: 'joker', v: false }); return tell(`${p.ad} jokerini kullandı: ${g.who[w].name} için gol!`); }
     if (t === 'tahmin') { if (bahis.has(p.u)) return; if (!acikMi()) return Net.to(id, { t: 'haber', m: 'Tahmin süresi bitti.' }); const w = m.w === 1 ? 1 : 0; bahis.set(p.u, w); Net.to(id, { t: 'tahmin', w }); return; }
@@ -118,7 +119,7 @@ const Oda = (() => {
     if (g.net && g.me < 0) {
       if (g.m.turnuva && who(Net.id)?.rol === 's' && !store.get('ilkIzle', 0)) { store.set('ilkIzle', 1); stars(3); chat('İlk turnuva izleyişin: 3 yıldız hediye!'); }
       $('tahminB').replaceChildren(...g.who.map((w, i) => { const b = document.createElement('button'), im = document.createElement('img'); b.type = 'button'; im.src = w.faces.normal.src; im.alt = ''; b.append(im, w.name); b.onclick = () => Net.ask({ t: 'tahmin', w: i }); return b; }));
-      const bak = () => { $('tahmin').hidden = secim >= 0 || !acikMi() || g.mola; if (!g || g.done || g.s.s[0] + g.s.s[1]) clearInterval(tahT); }; tahT = setInterval(bak, 300);
+      const bak = () => { $('tahmin').hidden = secim >= 0 || !acikMi() || g.mola || g.s.f > 3; if (!g || g.done || g.s.s[0] + g.s.s[1]) clearInterval(tahT); }; tahT = setInterval(bak, 300);
     }
     $('jokerSec').hidden = $('yaziF').hidden = true; clearInterval(boardT); bar(); }
 

@@ -65,9 +65,12 @@ async function start(m) { // m: odadaki maç { ids, h: kafalar, ad: adlar, final
 }
 function stop() { if (!g) return; g.mars?.off(.1); cancelAnimationFrame(g.raf); g.timers.forEach(clearTimeout); g = null; yon(); quiet(); }
 // Mola: ses saati de durur, böylece giriş müziği ile maç kaymaz
-function pause(e, far) { if (!g || g.done || g.mola) return; if (g.net && !far) { if (g.me < 0 && !g.sim) return e === 'gizli' ? 0 : settings(); return Net.ask({ t: 'mola' }); } g.mola = true; $('molaB').textContent = far ? `${far} oyunu durdurdu` : 'Oyun durdu'; $('devam').hidden = g.net && g.me < 0 && !g.sim; $('cik').hidden = false; $('cik').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Maçı bitir, odaya dön' : 'Odadan çık'; release(); ctx.suspend(); $('mola').hidden = false; $('dur').hidden = true; }
+function pause(e, far) { if (!g || g.done || g.mola) return; if (g.net && !far) { if (g.me < 0 && !g.sim) return e === 'gizli' ? 0 : settings(); return Net.ask({ t: 'mola' }); } g.mola = true; $('molaB').textContent = far ? `${far} oyunu durdurdu` : 'Oyun durdu'; $('devam').hidden = g.net && g.me < 0 && !g.sim; $('cik').hidden = false; $('cik').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Maçı bitir, odaya dön' : 'Odadan çık'; release(); ctx.suspend(); $('mola').hidden = false; sakatBak(); $('dur').hidden = true; }
 // Menüden ya da izlerken: oyun durmadan yalnız ayarlar
-function settings() { $('molaB').textContent = 'Ayarlar'; $('devam').hidden = false; $('cik').hidden = !g; $('cik').textContent = 'Odadan çık'; $('mola').hidden = false; }
+// Ayarlardaki 10 saniyelik mola: oyun devam eder, adamın sakatlanır, sedye gelir
+function sakatBak() { const p = g?.s.p[g.me], b = $('sakat'); b.hidden = !p || g.done; if (p) { b.disabled = !!(p.u & 32); b.textContent = b.disabled ? 'Mola hakkın bitti' : 'Mola al, 10 saniye'; } }
+function sakatlan() { if (!g) return; if (g.net) { Net.ask({ t: 'devam' }); return Net.ask({ t: 'sakat' }); } unpause(); if (Kafa.mola(g.s, 0)) sounds(['sakat']); else warn('Mola oyun sürerken alınır.'); }
+function settings() { $('sakat').hidden = true; $('molaB').textContent = 'Ayarlar'; $('devam').hidden = false; $('cik').hidden = !g; $('cik').textContent = 'Odadan çık'; $('mola').hidden = false; }
 function unpause(e, far) { if (!g?.mola) { $('mola').hidden = true; return; } if (g.net && !far) return Net.ask({ t: 'devam' }); g.mola = false; g.at = performance.now(); ctx.resume(); $('mola').hidden = true; $('dur').hidden = false; }
 // Final marşı: bu oyun için yazıldı (koro, yaylı, trompet, timpani); koreografi boyunca sürer
 const nota = (m) => 440 * 2 ** ((m - 69) / 12);
@@ -122,7 +125,7 @@ let lastN = {}; function sounds(ev) {
   const n = ctx.currentTime; for (const e of ev) {
     if (n - (lastN[e] ?? -1) < .07) continue; lastN[e] = n;
     if (e === 'kafa') blip(210, 120, .1, .2); if (e === 'vur') blip(150, 60, .14, .34); if (e === 'sek') blip(120, 80, .07, .12); if (e === 'direk') blip(880, 700, .16, .1, 'triangle'); if (e === 'zipla') blip(300, 480, .08, .05); if (e === 'tugla') blip(170, 90, .1, .22);
-    if (e === 'sevin') [523, 659, 784].forEach((f, i) => blip(f, f * 1.02, .13, .09, 'triangle', i * .08)); if (e === 'direk') buzz(35, 6); if (e.startsWith('catlak')) { blip(2400, 1100, .08, .16, 'square'); blip(900, 300, .1, .14, 'triangle'); if (+e[6] === g.me) buzz(30, 3); } if (e.startsWith('coz')) { for (const t of [0, .05, .11]) blip(3000 - t * 9000, 900, .16, .1, 'triangle', t); blip(300, 80, .18, .2); if (+e[3] === g.me) buzz(80, 8); }
+    if (e === 'sakat') { blip(520, 150, .5, .14, 'sawtooth'); for (const t of [.35, .8]) blip(2300, 2200, .3, .06, 'square', t); for (let i = 0; i < 6; i++) blip(i % 2 ? 660 : 880, i % 2 ? 650 : 870, .26, .045, 'triangle', 1.3 + i * .28); } if (e === 'sevin') [523, 659, 784].forEach((f, i) => blip(f, f * 1.02, .13, .09, 'triangle', i * .08)); if (e === 'direk') buzz(35, 6); if (e.startsWith('catlak')) { blip(2400, 1100, .08, .16, 'square'); blip(900, 300, .1, .14, 'triangle'); if (+e[6] === g.me) buzz(30, 3); } if (e.startsWith('coz')) { for (const t of [0, .05, .11]) blip(3000 - t * 9000, 900, .16, .1, 'triangle', t); blip(300, 80, .18, .2); if (+e[3] === g.me) buzz(80, 8); }
     if (e === 'duduk') for (const t of [0, .16]) { blip(2300, 2250, .13, .06, 'square', t); blip(2380, 2340, .13, .05, 'square', t); } if (e === 'sure') for (const t of [0, .28]) blip(2300, 2200, .24, .06, 'square', t);
     if (e === 'buz') { blip(1900, 700, .35, .09, 'triangle'); blip(2600, 1500, .25, .05, 'sine', .05); } if (e === 'ek') { blip(420, 840, .3, .1, 'triangle'); blip(560, 1120, .35, .09, 'triangle', .28); } if (e === 'dev') [160, 220, 300].forEach((f, i) => blip(f, f * 1.2, .14, .16, 'square', i * .09)); if (e === 'duvar') blip(90, 45, .3, .4);
     if (e === 'gol') { g.miss = 0; if (!ev.includes('bitti')) clip('gol', .95, { bus: crowd }); }
@@ -156,7 +159,7 @@ $('tam').onclick = $('tamO').onclick = tamDugme; $('ekleK').onclick = () => { $(
 if (iphone && !app && !window.claude && !store.get('ekle', 0)) { store.set('ekle', 1); $('ekle').hidden = false; }
 // Maç başlayınca ilk dokunuşta tam ekrana geçer (tarayıcı dokunuş ister)
 let tamSor = false; document.addEventListener('pointerup', () => { if (tamSor && g && elde.matches) { tamSor = false; tamAc(); } });
-$('basla').onclick = () => { if (elde.matches) tamAc(); return kim === 'ark' ? Net.ask({ t: 'baslat' }) : start(); }; $('tekrar').onclick = () => start(); $('dur').onclick = pause; $('devam').onclick = unpause; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') g?.mola ? unpause() : pause(); });
+$('basla').onclick = () => { if (elde.matches) tamAc(); return kim === 'ark' ? Net.ask({ t: 'baslat' }) : start(); }; $('tekrar').onclick = () => start(); $('dur').onclick = pause; $('devam').onclick = unpause; $('sakat').onclick = sakatlan; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') g?.mola ? unpause() : pause(); });
 $('menuye').onclick = $('cik').onclick = (e, far) => { ctx?.resume(); $('mola').hidden = true; if (Net.on && !far) return Net.boss ? Net.ask({ t: 'lobi' }) : Net.close(); stop(); $('oyun').hidden = true; $('menu').hidden = false; menu(); };
 const skip = (e, far) => { if (g?.s.f === 0) { if (g.net && !far) return Net.ask({ t: 'gec' }); g.s.t = Math.min(g.s.t, 3); g.intro?.off(.2); g.intro = null; g.mars?.off(.15); g.mars = null; } $('gec').blur(); }; $('gec').onclick = skip;
 
