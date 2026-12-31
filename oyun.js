@@ -1,0 +1,109 @@
+'use strict';
+// Telefon sürümü, tek başına oynanır: menü, tuşlar, bilgisayar rakip ve sesler. Oyunun kuralları ve çizimi kafa.js'te.
+const $ = (id) => document.getElementById(id), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kafatopu.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kafatopu.' + k, JSON.stringify(v)); } catch {} } };
+const HEADS = { emin: 'Emoi', ramazan: 'Rambo', hamza: 'HMZ', omer: 'Omar', fatih: 'Fati', safa: 'Safa' }, LEVEL = { Kolay: .35, Normal: .7, Zor: .95 }, imgs = {};
+const pick = { ben: store.get('ben', 'emin'), rakip: store.get('rakip', 'hamza'), zor: store.get('zor', 'Normal') };
+if (!Object.hasOwn(HEADS, pick.ben)) pick.ben = 'emin'; if (!Object.hasOwn(HEADS, pick.rakip)) pick.rakip = 'hamza'; if (!Object.hasOwn(LEVEL, pick.zor)) pick.zor = 'Normal';
+const faces = (c) => imgs[c] ||= Object.fromEntries(['normal', 'sevinc', 'kizgin'].map((m) => { const i = new Image(); i.src = `kafa/${c}-${m}.webp`; return [m, i]; }));
+
+/* ---------- Menü ---------- */
+function choice(box, key, label, img) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', pick[box] === key); if (img) { const i = document.createElement('img'); i.src = img; i.alt = ''; b.append(i); } b.append(label); b.onclick = () => { pick[box] = key; store.set(box, key); if (box === 'ben') Net.ask({ t: 'kafa', c: key }); menu(); }; $(box).append(b); }
+function menu() {
+  for (const box of ['ben', 'rakip']) { $(box).replaceChildren(); for (const [k, n] of Object.entries(HEADS)) choice(box, k, n, `kafa/${k}-normal.webp`); }
+  $('zor').replaceChildren(); for (const k in LEVEL) choice('zor', k, k);
+  Oda.ciz(); $('stats').replaceChildren(...['Hız', 'Zıplama', 'Şut', 'Kafa'].map((n, i) => { const s = document.createElement('span'), b = document.createElement('i'); b.style.setProperty('--w', Kafa.STAT[pick.ben][i] * 10 + '%'); s.append(n, b); return s; }));
+}
+
+/* ---------- Sesler ---------- */
+let ctx = null, out = null, crowd = null, buf = {}, ready = null, noise = null;
+// Ses dosyaları sayfa açılırken inmeye başlar, ilk dokunuşta çözülür
+const SESLER = Object.fromEntries(['ah', 'cikardi-vurdu', 'giris', 'gol', 'kazan', 'macortasi', 'macsonu'].map((k) => { const p = fetch(`kafa/${k}.mp3`).then((r) => r.arrayBuffer()); p.catch(() => {}); return [k, p]; }));
+const VOL = (v) => (v / 100) ** 1.5;
+function audio() { // ilk dokunuşta açılır, yoksa telefon sesi engeller
+  if (ctx) { ctx.resume(); return ready; } ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); out = ctx.createGain(); out.gain.value = VOL(+$('vol').value); out.connect(ctx.destination); crowd = ctx.createGain(); crowd.gain.value = VOL(+$('volT').value); crowd.connect(out);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return ready = Promise.all(Object.entries(SESLER).map(async ([k, b]) => { try { buf[k] = await ctx.decodeAudioData(await b); } catch (e) { console.warn(k, e); } }));
+}
+const playing = new Set();
+function clip(k, vol, { at = 0, rise = 0, loop = false, bus = out } = {}) { if (!buf[k]) return null; const s = ctx.createBufferSource(), v = ctx.createGain(), n = ctx.currentTime + at; s.buffer = buf[k]; s.loop = loop; v.gain.setValueAtTime(rise ? .0001 : vol, n); if (rise) v.gain.linearRampToValueAtTime(vol, n + rise); s.connect(v).connect(bus); s.start(n); const c = { s, v, end: n + buf[k].duration, off(t = .3) { try { v.gain.cancelScheduledValues(0); v.gain.setTargetAtTime(0, ctx.currentTime, t); s.stop(ctx.currentTime + t * 6); } catch {} } }; playing.add(c); s.onended = () => playing.delete(c); return c; }
+const curve = (up) => Float32Array.from({ length: 33 }, (_, i) => Math.max(.0001, up ? Math.sin(i / 32 * Math.PI / 2) : Math.cos(i / 32 * Math.PI / 2)));
+function blip(f, to, len, v, type = 'sine', at = 0) { const o = ctx.createOscillator(), a = ctx.createGain(), n = ctx.currentTime + .005 + at; o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(to, n + len); a.gain.setValueAtTime(v, n); a.gain.exponentialRampToValueAtTime(.0005, n + len); o.connect(a).connect(out); o.start(n); o.stop(n + len + .02); }
+// Maç ortası kaydı maç boyunca döner; her tekrar bir öncekinin sonuna 3 saniye biner
+let stand = null; function fans(on, rise = 1) {
+  if (stand) { const s = stand; stand = null; clearTimeout(s.t); s.v.gain.cancelScheduledValues(0); s.v.gain.setTargetAtTime(0, ctx.currentTime, .15); setTimeout(() => { s.now.forEach((x) => { try { x.stop(); } catch {} }); s.v.disconnect(); }, 900); } if (!on || !buf.macortasi) return;
+  const v = ctx.createGain(), X = 3, len = buf.macortasi.duration, st = stand = { v, now: [], at: ctx.currentTime + .05, t: 0 }; v.gain.setValueAtTime(.0001, ctx.currentTime); v.gain.linearRampToValueAtTime(.4, ctx.currentTime + rise); v.connect(crowd);
+  const next = () => { if (stand !== st) return; while (st.at < ctx.currentTime + 5) { const at = Math.max(st.at, ctx.currentTime), s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf.macortasi; s.connect(g).connect(v); g.gain.setValueCurveAtTime(curve(true), at, X); g.gain.setValueCurveAtTime(curve(false), at + len - X - .05, X); s.start(at); st.now = [...st.now.slice(-1), s]; st.at = at + len - X; } st.t = setTimeout(next, 1000); }; next();
+}
+let hiss = null; function burn(on) { if (hiss) { const h = hiss; hiss = null; h.v.gain.setTargetAtTime(0, ctx.currentTime, .3); h.s.stop(ctx.currentTime + 1.5); } if (!on) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), v = ctx.createGain(), n = ctx.currentTime; s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = 3400; f.Q.value = .6; v.gain.setValueAtTime(.0001, n); v.gain.linearRampToValueAtTime(.13, n + 1.3); s.connect(f).connect(v).connect(out); s.start(); hiss = { s, v }; }
+// Yuhalama: kalabalık bir ağızdan "yuuuh"
+function boo() { if (!ctx) return; const n = ctx.currentTime + .02, a = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, n); f.frequency.exponentialRampToValueAtTime(380, n + .35); f.Q.value = 3; a.gain.setValueAtTime(.0001, n); a.gain.linearRampToValueAtTime(.2, n + .15); a.gain.setValueAtTime(.2, n + 1); a.gain.exponentialRampToValueAtTime(.0005, n + 1.7); f.connect(a).connect(crowd); for (let i = 0; i < 9; i++) { const o = ctx.createOscillator(), b = 105 + Math.random() * 75, d = Math.random() * .12; o.type = 'sawtooth'; o.frequency.setValueAtTime(b * 1.15, n + d); o.frequency.linearRampToValueAtTime(b, n + .4 + d); o.frequency.linearRampToValueAtTime(b * .8, n + 1.7); const g1 = ctx.createGain(); g1.gain.value = .22; o.connect(g1).connect(f); o.start(n + d); o.stop(n + 1.75); } }
+const quiet = () => { fans(false); burn(false); for (const c of playing) c.off(.12); };
+
+/* ---------- Maç ---------- */
+let g = null; const key = { l: false, r: false, j: false, k: false, d: false, w: 0 };
+async function start(m) { // m: odadaki maç { ids, h: kafalar, ad: adlar, final, kisa, ara }; yoksa bilgisayara karşı
+  const net = !!m, heads = net ? m.h : [pick.ben, pick.rakip], names = net ? m.ad : heads.map((c) => HEADS[c]); if (net) start.last = m;
+  if (!net && $('basla').disabled) return; $('basla').disabled = true; $('basla').textContent = 'Hazırlanıyor'; await audio(); $('basla').disabled = false; $('basla').textContent = 'Maça başla'; if (net && (!Net.on || start.last !== m)) return; if (!net && Net.on) return; if (g) stop(); if (net) Net.reset(); for (const k in key) key[k] = false; key.w = 0;
+  const w = (c, n) => ({ name: n, tag: n, faces: faces(c), img: null });
+  g = { net, m, ids: m?.ids || [], me: net ? m.ids.indexOf(Net.id) : 0, sim: !net || Net.boss, s: Kafa.create(...heads), who: heads.map((c, i) => w(c, names[i])), at: performance.now(), acc: 0, bits: null, junk: [], miss: 0, missAt: 0, said: {}, done: false, raf: 0, timers: [] };
+  g.s.host = g.sim; g.s.hard = m?.final ? 1 : 0; if (m?.kisa) g.s.t = 3; g.intro = m?.kisa || m?.ara ? null : clip('giris', .8); $('menu').hidden = true; $('son').hidden = $('mola').hidden = true; $('dur').hidden = false; $('oyun').hidden = false; $('gec').hidden = !!(m?.kisa || m?.ara) || (net && g.me < 0 && !g.sim); $('oyun').classList.toggle('seyirci', g.me < 0); $('seyir').hidden = g.me >= 0; $('sonTablo').hidden = true; Oda.maca(); document.activeElement?.blur();
+  const loop = () => { if (!g) return; tick(); if (!g) return; Kafa.draw($('pic'), g.sim ? g.s : Net.shown(g.s, g.dt || 0), g.who, g.bits, g.junk); g.raf = requestAnimationFrame(loop); }; loop();
+}
+function stop() { if (!g) return; cancelAnimationFrame(g.raf); g.timers.forEach(clearTimeout); g = null; quiet(); }
+// Mola: ses saati de durur, böylece giriş müziği ile maç kaymaz
+function pause(e, far) { if (!g || g.done || g.mola) return; if (g.net && !far) { if (g.me < 0 && !g.sim) return e === 'gizli' ? 0 : settings(); return Net.ask({ t: 'mola' }); } g.mola = true; $('molaB').textContent = far ? `${far} oyunu durdurdu` : 'Oyun durdu'; $('devam').hidden = g.net && g.me < 0 && !g.sim; $('cik').hidden = false; $('cik').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Maçı bitir, odaya dön' : 'Odadan çık'; release(); ctx.suspend(); $('mola').hidden = false; $('dur').hidden = true; }
+// Menüden ya da izlerken: oyun durmadan yalnız ayarlar
+function settings() { $('molaB').textContent = 'Ayarlar'; $('devam').hidden = false; $('cik').hidden = !g; $('cik').textContent = 'Odadan çık'; $('mola').hidden = false; }
+function unpause(e, far) { if (!g?.mola) { $('mola').hidden = true; return; } if (g.net && !far) return Net.ask({ t: 'devam' }); g.mola = false; g.at = performance.now(); ctx.resume(); $('mola').hidden = true; $('dur').hidden = false; }
+function later(fn, ms) { const x = g; g.timers.push(setTimeout(() => { if (g === x) fn(); }, ms)); }
+function tick() {
+  const now = performance.now(), dt = Math.min(.25, (now - g.at) / 1000); g.at = now; g.dt = dt; if (g.done || g.mola || document.hidden) return; g.acc += dt;
+  if (!g.sim) { let n = 0; while (g.acc >= Kafa.DT) { g.acc -= Kafa.DT; n++; } g.s = Net.guest(g.s, key, n, g.me); if (g.me >= 0) Net.push(null, key); if (g.over && g.s.f === 3) return finish(); }
+  else { const all = g.extra || []; g.extra = null; let end = g.s.f === 3; const inp = g.net ? g.ids.map((id, i) => (i === g.me ? key : Net.keysOf(id))) : null; while (g.acc >= Kafa.DT && !end) { g.acc -= Kafa.DT; const ev = Kafa.step(g.s, inp || [key, Kafa.bot(g.s, 1, LEVEL[pick.zor])]); sounds(ev); all.push(...ev); end = g.s.f === 3; } if (g.net) { if (all.length) Net.cast({ t: 'ses', e: all, s: end ? Kafa.pack(g.s) : null, sk: g.s.s }); Net.push(g.s, inp); } if (end) return finish(); }
+  const e = g.s.p[g.me]?.e || 0, on = g.s.f === 1 && e >= 100; $('guc').style.setProperty('--e', Math.min(100, e) + '%'); if (on !== g.on) { g.on = on; for (const b of $('guc').children) b.classList.toggle('on', on); if (on) blip(660, 990, .16, .07, 'triangle'); }
+  if (g.s.f === 0) { const t = Kafa.INTRO - g.s.t; Kafa.ENTER.forEach((x, i) => { if (!g.said[i] && t >= x + .4) { g.said[i] = 1; if (t < x + 1.5) { blip(120, 38, .5, .5); blip(240, 60, .2, .2); } } }); const n = Math.ceil(g.s.t); if (n <= 3 && g.said.n !== n) { g.said.n = n; blip(620, 600, .2, .13, 'square'); blip(75, 40, .3, .4); } }
+  else { // giriş kaydı kısılır, bitmesine 6 saniye kala maç ortası üstüne biner
+    if (!g.said.low) { g.said.low = 1; $('gec').hidden = true; g.intro?.v.gain.setTargetAtTime(.36, ctx.currentTime, 1.2); }
+    if (!stand && (!g.intro || ctx.currentTime > g.intro.end - 7)) { fans(true, g.intro ? 6 : 1); if (g.intro) { const v = g.intro.v.gain, n = ctx.currentTime; v.cancelScheduledValues(n); v.setValueAtTime(.36, n); v.linearRampToValueAtTime(.0001, n + 6); } }
+  }
+}
+function stars(n) { store.set('yildiz', store.get('yildiz', 0) + n); if (Net.on) Net.ask({ t: 'yildiz', v: store.get('yildiz', 0) }); }
+function finish() {
+  g.done = true; const [a, b] = g.me === 1 ? [...g.s.s].reverse() : g.s.s, seyir = g.me < 0, won = seyir || a > b; burn(false); g.intro?.off(); if (stand) stand.v.gain.setTargetAtTime(.12, ctx.currentTime, .2);
+  if (won) { g.final?.off(.12); clip('kazan', .8); g.bits = Kafa.confetti(); if (!seyir && !g.m?.turnuva) stars(1); /* turnuvada yıldız sonunda verilir */ } else if (g.final) g.final.v.gain.setTargetAtTime(.95, ctx.currentTime, .2); else clip('macsonu', .9, { loop: true });
+  clip('cikardi-vurdu', 1, { at: .5 }); $('sonBaslik').textContent = seyir ? `${g.who[a > b ? 0 : 1].name} kazandı!` : won ? 'Kazandın!' : 'Kaybettin'; $('sonYazi').textContent = seyir ? `${g.who[0].name} ${a} - ${b} ${g.who[1].name}` : g.m?.turnuva ? `${a} - ${b}` : `${a} - ${b}. ${won ? '+1 yıldız. ' : ''}Toplam yıldızın: ${store.get('yildiz', 0)}`; $('tekrar').hidden = g.net; $('menuye').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Odaya dön' : 'Odadan çık'; if (g.net) Oda.bitti(g.s.s); $('son').hidden = false; $('dur').hidden = true; release();
+}
+let lastN = {}; function sounds(ev) {
+  const n = ctx.currentTime; for (const e of ev) {
+    if (n - (lastN[e] ?? -1) < .07) continue; lastN[e] = n;
+    if (e === 'kafa') blip(210, 120, .1, .2); if (e === 'vur') blip(150, 60, .14, .34); if (e === 'sek') blip(120, 80, .07, .12); if (e === 'direk') blip(880, 700, .16, .1, 'triangle'); if (e === 'zipla') blip(300, 480, .08, .05); if (e === 'tugla') blip(170, 90, .1, .22);
+    if (e === 'duduk') for (const t of [0, .16]) { blip(2300, 2250, .13, .06, 'square', t); blip(2380, 2340, .13, .05, 'square', t); } if (e === 'sure') for (const t of [0, .28]) blip(2300, 2200, .24, .06, 'square', t);
+    if (e === 'buz') { blip(1900, 700, .35, .09, 'triangle'); blip(2600, 1500, .25, .05, 'sine', .05); } if (e === 'ates') blip(130, 520, .35, .12, 'sawtooth'); if (e === 'alev') blip(700, 90, .4, .16, 'sawtooth'); if (e === 'dev') [160, 220, 300].forEach((f, i) => blip(f, f * 1.2, .14, .16, 'square', i * .09)); if (e === 'duvar') blip(90, 45, .3, .4);
+    if (e === 'gol') { g.miss = 0; if (!ev.includes('bitti')) { clip('gol', .95, { bus: crowd }); if (Math.max(...g.s.s) === Kafa.WIN - 1 && !g.said.son) { g.said.son = 1; later(() => { if (!g.done) g.final = clip('macsonu', .75, { rise: 1.5, loop: true }); }, 1500); } } }
+    if (e === 'mesale') { burn(true); blip(1400, 200, 1.1, .1, 'sawtooth'); for (const t of [1.2, 1.7]) blip(2300, 2200, .35, .06, 'square', t); } if (e === 'devam') { burn(false); blip(2300, 2250, .3, .06, 'square'); }
+    if (e === 'kacti' && Date.now() - g.missAt > 1300) { g.missAt = Date.now(); clip('ah', .7, { bus: crowd }); if (++g.miss >= 2) { g.miss = 0; g.junk = [...g.junk.slice(-12), ...Kafa.throwIn()]; } } // iki kere kaçınca tribün bir şeyler atar
+  }
+}
+
+/* ---------- Tuşlar ve düğmeler ---------- */
+const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'j', KeyW: 'j', Space: 'k', ArrowDown: 'd', KeyS: 'd' };
+let pwT = 0; function cast(w) { key.w = w; clearTimeout(pwT); pwT = setTimeout(() => { key.w = 0; }, 160); }
+document.addEventListener('keydown', (e) => { if (!g || g.done || e.target.tagName === 'INPUT' || e.ctrlKey || e.altKey || e.metaKey) return; const k = KEY[e.code], w = /^(?:Digit|Numpad)([1-4])$/.exec(e.code); if (w && !e.repeat) cast(+w[1]); if (k) { key[k] = true; e.preventDefault(); } });
+document.addEventListener('keyup', (e) => { const k = KEY[e.code]; if (k) key[k] = false; }); window.addEventListener('blur', () => release());
+// Dokunmatik düğmeler: her parmak ayrı izlenir; sol parmağı kaldırmadan sola sağa kaydırmak yeter
+const pads = [...document.querySelectorAll('[data-k]')], fingers = new Map();
+function apply() { const on = new Set(fingers.values()); for (const b of pads) { key[b.dataset.k] = on.has(b.dataset.k); b.classList.toggle('bas', on.has(b.dataset.k)); } }
+function release() { fingers.clear(); for (const k in key) key[k] = false; key.w = 0; apply(); }
+for (const b of pads) b.onpointerdown = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, b.dataset.k); apply(); };
+$('pad').addEventListener('pointermove', (e) => { const k = fingers.get(e.pointerId); if (k !== 'l' && k !== 'r') return; const a = pads[0].getBoundingClientRect(), b = pads[1].getBoundingClientRect(), n = e.clientX < (a.right + b.left) / 2 ? 'l' : 'r'; if (n !== k) { fingers.set(e.pointerId, n); apply(); } });
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { if (fingers.delete(e.pointerId)) apply(); });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running' && !g?.mola) ctx.resume(); }); // telefon araması gibi kesintiden sonra ses geri gelsin
+for (const [w, n] of Object.entries(Kafa.POWER)) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${w}</kbd><span>${n}</span>`; b.onpointerdown = (e) => { e.preventDefault(); cast(+w); }; $('guc').append(b); }
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { pause('gizli'); ctx.suspend(); } else if (!g?.mola) ctx.resume(); });
+$('vol').value = store.get('ses', 100); $('vol').oninput = () => { store.set('ses', +$('vol').value); if (out) out.gain.setTargetAtTime(VOL(+$('vol').value), ctx.currentTime, .03); }; $('vol').onchange = () => $('vol').blur();
+$('volT').value = store.get('taraftar', 100); $('volT').oninput = () => { store.set('taraftar', +$('volT').value); if (crowd) crowd.gain.setTargetAtTime(VOL(+$('volT').value), ctx.currentTime, .03); }; $('volT').onchange = () => $('volT').blur(); $('ayarla').onclick = settings;
+$('basla').onclick = () => (kim === 'ark' ? Net.ask({ t: 'baslat' }) : start()); $('tekrar').onclick = () => start(); $('dur').onclick = pause; $('devam').onclick = unpause; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') g?.mola ? unpause() : pause(); });
+$('menuye').onclick = $('cik').onclick = (e, far) => { ctx?.resume(); $('mola').hidden = true; if (Net.on && !far) return Net.boss ? Net.ask({ t: 'lobi' }) : Net.close(); stop(); $('oyun').hidden = true; $('menu').hidden = false; menu(); };
+const skip = (e, far) => { if (g?.s.f === 0) { if (g.net && !far) return Net.ask({ t: 'gec' }); g.s.t = Math.min(g.s.t, 3); g.intro?.off(.2); g.intro = null; } $('gec').blur(); }; $('gec').onclick = skip;
+
