@@ -53,7 +53,7 @@ const Net = (() => {
   function reset() { hist = []; fresh = null; lead = [[], []]; sent = ''; for (const c of con.values()) c.key = {}; }
   // Her karede: odayı kuran durumu herkese, oynayan tuşlarını odayı kurana yollar
   function push(s, inp) { const now = performance.now(), k = boss ? inp.map(bits) : bits(inp), t = k + ''; if (now - sentAt < MSG && t === sent) return; sentAt = now; sent = t; const m = { n: ++seq, k }; if (boss) m.s = Kafa.pack(s); for (const c of con.values()) if (c.hiz?.open && !(c.hiz.dataChannel?.bufferedAmount > 20000)) c.hiz.send(m); }
-  function forward(s, me, k) { const f = s.f, sc = [...s.s], last = s.last, t = s.t; Kafa.step(s, [0, 1].map((i) => (i === me ? k : keys(lead[i])))); if (s.f !== f) { s.f = f; s.s = sc; s.last = last; s.t = Math.max(t, .001); } }
+  function forward(s, me, k) { const h = s.h, c = s.c, f = s.f, sc = [...s.s], last = s.last, t = s.t; Kafa.step(s, [0, 1].map((i) => (i === me ? k : keys(lead[i])))); if (s.f !== f) { s.f = f; s.h = h; s.c = Math.max(c, .001); s.s = sc; s.last = last; s.t = Math.max(t, .001); } }
   // Gelen durum yol gecikmesi kadar ileri sarılır, böylece kendi kafan beklemeden yürür
   function guest(s, key, steps, me) {
     for (let i = 0; i < steps; i++) { hist.push(keys(bits(key))); forward(s, me, hist[hist.length - 1]); } if (hist.length > 90) hist.splice(0, hist.length - 90);
@@ -65,8 +65,11 @@ const Net = (() => {
 
   /* Bas konuş: mikrofon ilk basışta istenir, yalnız basılıyken ses gider */
   const Voice = (() => {
-    let stream = null, held = false, asking = false; const calls = new Map(), ear = new Map();
-    function play(id, st) { let el = ear.get(id); if (!el) { el = new Audio(); el.autoplay = true; el.setAttribute('playsinline', ''); ear.set(id, el); } el.srcObject = st; el.play().catch(() => document.addEventListener('pointerdown', () => el.play().catch(() => {}), { once: true })); }
+    let stream = null, held = false, asking = false; const calls = new Map(), ear = new Map(); let vc = null, vg = null, level = 1;
+    // Konuşma sesi ayrı kanaldan gider: iPhone'da da kısılabilsin ve oyun durunca kesilmesin
+    function wake() { vc ||= new (window.AudioContext || window.webkitAudioContext)(); if (!vg) { vg = vc.createGain(); vg.gain.value = level; vg.connect(vc.destination); } if (vc.state !== 'running') vc.resume(); }
+    document.addEventListener('pointerdown', () => { if (on) wake(); }); const volume = (v) => { level = v; if (vg) vg.gain.setTargetAtTime(v, vc.currentTime, .03); };
+    function play(id, st) { let el = ear.get(id); if (!el) { el = new Audio(); el.autoplay = true; el.setAttribute('playsinline', ''); el.muted = true; ear.set(id, el); } el.srcObject = st; wake(); el.node?.disconnect(); el.node = vc.createMediaStreamSource(st); el.node.connect(vg); el.play().catch(() => document.addEventListener('pointerdown', () => el.play().catch(() => {}), { once: true })); }
     const ring = () => { if (stream && on) for (const id of cb.herkes?.() || []) if (id !== peer.id && !calls.has(id)) calls.set(id, peer.call(id, stream)); };
     const set = (v) => { stream?.getAudioTracks().forEach((t) => { t.enabled = v; }); if (stream) ask({ t: 'konus', v }); cb.ben?.(v && !!stream); };
     async function down() {
@@ -76,9 +79,9 @@ const Net = (() => {
       } if (stream) { ring(); set(held); }
     }
     const up = () => { if (!held) return; held = false; set(false); };
-    const gone = (id) => { calls.get(id)?.close(); calls.delete(id); const e = ear.get(id); if (e) e.srcObject = null; ear.delete(id); };
+    const gone = (id) => { calls.get(id)?.close(); calls.delete(id); const e = ear.get(id); if (e) { e.node?.disconnect(); e.srcObject = null; } ear.delete(id); };
     function stop() { held = false; stream?.getTracks().forEach((t) => t.stop()); stream = null; for (const id of new Set([...calls.keys(), ...ear.keys()])) gone(id); cb.ben?.(false); }
-    return { down, up, stop, play, gone, ring, ear };
+    return { down, up, stop, play, gone, ring, ear, volume, wake };
   })();
   return { cb, host, emoi, join, close, ask, cast, all, to, drop, push, guest, shown, reset, Voice, keysOf: (id) => con.get(id)?.key || {}, get on() { return on; }, get boss() { return on && boss; }, get id() { return peer?.id; }, get code() { return code; }, get rtt() { return rtt; }, get busy() { return !!peer; } };
 })();

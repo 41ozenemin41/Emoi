@@ -6,12 +6,25 @@ const pick = { ben: store.get('ben', 'emin'), rakip: store.get('rakip', 'hamza')
 if (!Object.hasOwn(HEADS, pick.ben)) pick.ben = 'emin'; if (!Object.hasOwn(HEADS, pick.rakip)) pick.rakip = 'hamza'; if (!Object.hasOwn(LEVEL, pick.zor)) pick.zor = 'Normal';
 const faces = (c) => imgs[c] ||= Object.fromEntries(['normal', 'sevinc', 'kizgin'].map((m) => { const i = new Image(); i.src = `kafa/${c}-${m}.webp`; return [m, i]; }));
 
+/* ---------- Kıyafetler: yıldızla açılır ---------- */
+const KIYAFET = [
+  { ad: 'Normal', y: 0 },
+  { ad: 'Turuncu', y: 10, a: '#ff9430', b: '#c4560a', boot: '#ff7a00' },
+  { ad: 'Kırmızı', y: 20, a: '#f04848', b: '#96161c', boot: '#e02828' },
+  { ad: 'Mor', y: 35, a: '#a46bf0', b: '#55259c', boot: '#8a45e6' },
+  { ad: 'Altın', y: 50, a: '#ffd23f', b: '#b07a08', boot: '#ffc21a', sh: '#fff3b0' }];
+let giy = store.get('kiyafet', 0); if (!KIYAFET[giy]) giy = 0;
+const acik = () => (store.get('yildiz', 0) >= KIYAFET[giy].y ? giy : 0); // odada yalnız açılmış kıyafet giyilir
+// Rakip turuncu giydiyse sağdakinin normal turuncusu maviye döner, karışmasın
+const kits = (a, b) => [a ? KIYAFET[a] : null, b ? KIYAFET[b] : a === 1 || a === 2 ? { a: '#4a8df0', b: '#1d4a9c' } : null];
+function dolap() { const box = $('raf'), y = store.get('yildiz', 0); box.replaceChildren(...KIYAFET.map((k, i) => { const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('span'), s = document.createElement('small'); b.type = 'button'; b.setAttribute('aria-pressed', i === giy); c.width = 220; c.height = 256; n.textContent = k.ad; s.textContent = y >= k.y ? 'Açık' : `${k.y} yıldız`; b.append(c, n, s); b.onclick = () => { giy = i; store.set('kiyafet', i); Net.ask({ t: 'kiyafet', g: acik() }); dolap(); menu(); }; const f = faces(pick.ben), d = () => Kafa.look(c, { name: '', faces: f, kit: i ? k : null }); d(); if (!f.normal.complete) f.normal.addEventListener('load', d, { once: true }); return b; })); $('dolapY').textContent = y >= KIYAFET[giy].y ? 'Bu kıyafet senin, her maçta giyersin.' : `${KIYAFET[giy].y - y} yıldız daha lazım. Şimdilik bilgisayara karşı deneyebilirsin.`; $('dolap').hidden = false; }
+
 /* ---------- Menü ---------- */
 function choice(box, key, label, img) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', pick[box] === key); if (img) { const i = document.createElement('img'); i.src = img; i.alt = ''; b.append(i); } b.append(label); b.onclick = () => { pick[box] = key; store.set(box, key); if (box === 'ben') Net.ask({ t: 'kafa', c: key }); menu(); }; $(box).append(b); }
 function menu() {
   for (const box of ['ben', 'rakip']) { $(box).replaceChildren(); for (const [k, n] of Object.entries(HEADS)) choice(box, k, n, `kafa/${k}-normal.webp`); }
   $('zor').replaceChildren(); for (const k in LEVEL) choice('zor', k, k);
-  Oda.ciz(); $('stats').replaceChildren(...['Hız', 'Zıplama', 'Şut', 'Kafa'].map((n, i) => { const s = document.createElement('span'), b = document.createElement('i'); b.style.setProperty('--w', Kafa.STAT[pick.ben][i] * 10 + '%'); s.append(n, b); return s; }));
+  Oda.ciz(); $('giyin').textContent = `Kıyafet: ${KIYAFET[giy].ad}`; $('stats').replaceChildren(...['Hız', 'Zıplama', 'Şut', 'Kafa'].map((n, i) => { const s = document.createElement('span'), b = document.createElement('i'); b.style.setProperty('--w', Kafa.STAT[pick.ben][i] * 10 + '%'); s.append(n, b); return s; }));
 }
 
 /* ---------- Sesler ---------- */
@@ -44,8 +57,8 @@ let g = null; const key = { l: false, r: false, j: false, k: false, d: false, w:
 async function start(m) { // m: odadaki maç { ids, h: kafalar, ad: adlar, final, kisa, ara }; yoksa bilgisayara karşı
   const net = !!m, heads = net ? m.h : [pick.ben, pick.rakip], names = net ? m.ad : heads.map((c) => HEADS[c]); if (net) start.last = m;
   if (!net && $('basla').disabled) return; $('basla').disabled = true; $('basla').textContent = 'Hazırlanıyor'; await audio(); $('basla').disabled = false; $('basla').textContent = 'Maça başla'; if (net && (!Net.on || start.last !== m)) return; if (!net && Net.on) return; if (g) stop(); if (net) Net.reset(); for (const k in key) key[k] = false; key.w = 0;
-  const w = (c, n) => ({ name: n, tag: n, faces: faces(c), img: null });
-  g = { net, m, ids: m?.ids || [], me: net ? m.ids.indexOf(Net.id) : 0, sim: !net || Net.boss, s: Kafa.create(...heads), who: heads.map((c, i) => w(c, names[i])), at: performance.now(), acc: 0, bits: null, junk: [], miss: 0, missAt: 0, said: {}, done: false, raf: 0, timers: [] };
+  const kt = net ? kits(...(m.g || [0, 0])) : kits(giy, 0), w = (c, n, i) => ({ name: n, tag: n, faces: faces(c), img: null, kit: kt[i] });
+  g = { net, m, ids: m?.ids || [], me: net ? m.ids.indexOf(Net.id) : 0, sim: !net || Net.boss, s: Kafa.create(...heads), who: heads.map((c, i) => w(c, names[i], i)), at: performance.now(), acc: 0, bits: null, junk: [], miss: 0, missAt: 0, said: {}, done: false, raf: 0, timers: [] };
   g.s.host = g.sim; g.s.hard = m?.final ? 1 : 0; if (m?.kisa) g.s.t = 3; g.intro = m?.kisa || m?.ara ? null : clip('giris', .8); $('menu').hidden = true; $('son').hidden = $('mola').hidden = true; $('dur').hidden = false; $('oyun').hidden = false; $('gec').hidden = !!(m?.kisa || m?.ara) || (net && g.me < 0 && !g.sim); $('oyun').classList.toggle('seyirci', g.me < 0); $('seyir').hidden = g.me >= 0; $('sonTablo').hidden = true; Oda.maca(); document.activeElement?.blur();
   const loop = () => { if (!g) return; tick(); if (!g) return; Kafa.draw($('pic'), g.sim ? g.s : Net.shown(g.s, g.dt || 0), g.who, g.bits, g.junk); g.raf = requestAnimationFrame(loop); }; loop();
 }
@@ -60,7 +73,9 @@ function tick() {
   const now = performance.now(), dt = Math.min(.25, (now - g.at) / 1000); g.at = now; g.dt = dt; if (g.done || g.mola || document.hidden) return; g.acc += dt;
   if (!g.sim) { let n = 0; while (g.acc >= Kafa.DT) { g.acc -= Kafa.DT; n++; } g.s = Net.guest(g.s, key, n, g.me); if (g.me >= 0) Net.push(null, key); if (g.over && g.s.f === 3) return finish(); }
   else { const all = g.extra || []; g.extra = null; let end = g.s.f === 3; const inp = g.net ? g.ids.map((id, i) => (i === g.me ? key : Net.keysOf(id))) : null; while (g.acc >= Kafa.DT && !end) { g.acc -= Kafa.DT; const ev = Kafa.step(g.s, inp || [key, Kafa.bot(g.s, 1, LEVEL[pick.zor])]); sounds(ev); all.push(...ev); end = g.s.f === 3; } if (g.net) { if (all.length) Net.cast({ t: 'ses', e: all, s: end ? Kafa.pack(g.s) : null, sk: g.s.s }); Net.push(g.s, inp); } if (end) return finish(); }
-  const e = g.s.p[g.me]?.e || 0, on = g.s.f === 1 && e >= 100; $('guc').style.setProperty('--e', Math.min(100, e) + '%'); if (on !== g.on) { g.on = on; for (const b of $('guc').children) b.classList.toggle('on', on); if (on) blip(660, 990, .16, .07, 'triangle'); }
+  const e = g.s.p[g.me]?.e || 0, on = g.s.f === 1 && e >= 100; $('guc').style.setProperty('--e', Math.min(100, e) + '%'); if (on !== g.on) { g.on = on; if (on) blip(660, 990, .16, .07, 'triangle'); }
+  { const u = g.s.p[g.me]?.u || 0; [...$('guc').children].forEach((b, i) => { const bit = !!(u & 2 << i) || (i === 1 && g.s.h === 3); if (b.disabled !== bit) b.disabled = bit; b.classList.toggle('on', on && !bit); }); }
+  if (g.s.f && !g.said.son && (g.s.h === 3 || g.s.h === 2 && g.s.c < 30)) { g.said.son = 1; g.final = clip('macsonu', .75, { rise: 1.5, loop: true }); }
   if (g.s.f === 0) { const t = Kafa.INTRO - g.s.t; Kafa.ENTER.forEach((x, i) => { if (!g.said[i] && t >= x + .4) { g.said[i] = 1; if (t < x + 1.5) { blip(120, 38, .5, .5); blip(240, 60, .2, .2); } } }); const n = Math.ceil(g.s.t); if (n <= 3 && g.said.n !== n) { g.said.n = n; blip(620, 600, .2, .13, 'square'); blip(75, 40, .3, .4); } }
   else { // giriş kaydı kısılır, bitmesine 6 saniye kala maç ortası üstüne biner
     if (!g.said.low) { g.said.low = 1; $('gec').hidden = true; g.intro?.v.gain.setTargetAtTime(.36, ctx.currentTime, 1.2); }
@@ -78,8 +93,8 @@ let lastN = {}; function sounds(ev) {
     if (n - (lastN[e] ?? -1) < .07) continue; lastN[e] = n;
     if (e === 'kafa') blip(210, 120, .1, .2); if (e === 'vur') blip(150, 60, .14, .34); if (e === 'sek') blip(120, 80, .07, .12); if (e === 'direk') blip(880, 700, .16, .1, 'triangle'); if (e === 'zipla') blip(300, 480, .08, .05); if (e === 'tugla') blip(170, 90, .1, .22);
     if (e === 'duduk') for (const t of [0, .16]) { blip(2300, 2250, .13, .06, 'square', t); blip(2380, 2340, .13, .05, 'square', t); } if (e === 'sure') for (const t of [0, .28]) blip(2300, 2200, .24, .06, 'square', t);
-    if (e === 'buz') { blip(1900, 700, .35, .09, 'triangle'); blip(2600, 1500, .25, .05, 'sine', .05); } if (e === 'ates') blip(130, 520, .35, .12, 'sawtooth'); if (e === 'alev') blip(700, 90, .4, .16, 'sawtooth'); if (e === 'dev') [160, 220, 300].forEach((f, i) => blip(f, f * 1.2, .14, .16, 'square', i * .09)); if (e === 'duvar') blip(90, 45, .3, .4);
-    if (e === 'gol') { g.miss = 0; if (!ev.includes('bitti')) { clip('gol', .95, { bus: crowd }); if (Math.max(...g.s.s) === Kafa.WIN - 1 && !g.said.son) { g.said.son = 1; later(() => { if (!g.done) g.final = clip('macsonu', .75, { rise: 1.5, loop: true }); }, 1500); } } }
+    if (e === 'buz') { blip(1900, 700, .35, .09, 'triangle'); blip(2600, 1500, .25, .05, 'sine', .05); } if (e === 'ek') { blip(420, 840, .3, .1, 'triangle'); blip(560, 1120, .35, .09, 'triangle', .28); } if (e === 'dev') [160, 220, 300].forEach((f, i) => blip(f, f * 1.2, .14, .16, 'square', i * .09)); if (e === 'duvar') blip(90, 45, .3, .4);
+    if (e === 'gol') { g.miss = 0; if (!ev.includes('bitti')) clip('gol', .95, { bus: crowd }); }
     if (e === 'mesale') { burn(true); blip(1400, 200, 1.1, .1, 'sawtooth'); for (const t of [1.2, 1.7]) blip(2300, 2200, .35, .06, 'square', t); } if (e === 'devam') { burn(false); blip(2300, 2250, .3, .06, 'square'); }
     if (e === 'kacti' && Date.now() - g.missAt > 1300) { g.missAt = Date.now(); clip('ah', .7, { bus: crowd }); if (++g.miss >= 2) { g.miss = 0; g.junk = [...g.junk.slice(-12), ...Kafa.throwIn()]; } } // iki kere kaçınca tribün bir şeyler atar
   }
@@ -102,7 +117,8 @@ document.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'runni
 for (const [w, n] of Object.entries(Kafa.POWER)) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<kbd>${w}</kbd><span>${n}</span>`; b.onpointerdown = (e) => { e.preventDefault(); cast(+w); }; $('guc').append(b); }
 document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { pause('gizli'); ctx.suspend(); } else if (!g?.mola) ctx.resume(); });
 $('vol').value = store.get('ses', 100); $('vol').oninput = () => { store.set('ses', +$('vol').value); if (out) out.gain.setTargetAtTime(VOL(+$('vol').value), ctx.currentTime, .03); }; $('vol').onchange = () => $('vol').blur();
-$('volT').value = store.get('taraftar', 100); $('volT').oninput = () => { store.set('taraftar', +$('volT').value); if (crowd) crowd.gain.setTargetAtTime(VOL(+$('volT').value), ctx.currentTime, .03); }; $('volT').onchange = () => $('volT').blur(); $('ayarla').onclick = settings;
+$('volT').value = store.get('taraftar', 100); $('volT').oninput = () => { store.set('taraftar', +$('volT').value); if (crowd) crowd.gain.setTargetAtTime(VOL(+$('volT').value), ctx.currentTime, .03); }; $('volT').onchange = () => $('volT').blur(); $('ayarla').onclick = settings; $('giyin').onclick = dolap; $('dolapK').onclick = () => { $('dolap').hidden = true; };
+$('volK').value = store.get('konusma', 100); $('volK').oninput = () => { store.set('konusma', +$('volK').value); Net.Voice.volume(VOL(+$('volK').value)); }; $('volK').oninput(); $('volK').onchange = () => $('volK').blur();
 $('basla').onclick = () => (kim === 'ark' ? Net.ask({ t: 'baslat' }) : start()); $('tekrar').onclick = () => start(); $('dur').onclick = pause; $('devam').onclick = unpause; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') g?.mola ? unpause() : pause(); });
 $('menuye').onclick = $('cik').onclick = (e, far) => { ctx?.resume(); $('mola').hidden = true; if (Net.on && !far) return Net.boss ? Net.ask({ t: 'lobi' }) : Net.close(); stop(); $('oyun').hidden = true; $('menu').hidden = false; menu(); };
 const skip = (e, far) => { if (g?.s.f === 0) { if (g.net && !far) return Net.ask({ t: 'gec' }); g.s.t = Math.min(g.s.t, 3); g.intro?.off(.2); g.intro = null; } $('gec').blur(); }; $('gec').onclick = skip;

@@ -15,7 +15,7 @@ const Turnuva = (() => {
   // Sıradaki maç: { a, b, final }; turnuva bittiyse null (t.champ dolu)
   function next(t) {
     if (t.champ) return null; if (t.now) return t.now;
-    while (t.left.length) { const [a, b] = t.left[0], ga = t.gone.includes(a), gb = t.gone.includes(b); if (!ga && !gb) return t.now = { a, b, final: false }; t.left.shift(); if (ga !== gb) t.res.push([a, b, ga ? 0 : 5, ga ? 5 : 0]); }
+    while (t.left.length) { const [a, b] = t.left[0], ga = t.gone.includes(a), gb = t.gone.includes(b); if (!ga && !gb) return t.now = { a, b, final: false }; t.left.shift(); if (ga !== gb) t.res.push([a, b, ga ? 0 : 3, ga ? 3 : 0]); }
     const top = table(t).filter((r) => !t.gone.includes(r.id)); if (top.length < 2) { t.champ = top[0]?.id ?? null; return null; } return t.now = { a: top[0].id, b: top[1].id, final: true };
   }
   function done(t, x, y) { const m = t.now; if (!m) return; t.now = null; if (m.final) { t.champ = x > y ? m.a : m.b; t.son = [m.a, m.b, x, y]; } else { t.left.shift(); t.res.push([m.a, m.b, x, y]); } }
