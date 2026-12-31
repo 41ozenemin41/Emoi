@@ -1,7 +1,7 @@
 'use strict';
 // Kafa topu: iki koca kafa, bir top, beş gol. Oyunun kuralları ve çizimi; bağlantı duello.js'te.
 const Kafa = (() => {
-  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, FLARE = 6, FLY = 1.3, DT = 1 / 120, GW = 84, GH = 186, R = 37, BR = 17, TAU = Math.PI * 2;
+  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, KOREO = 11, FLARE = 6, FLY = 1.3, DT = 1 / 120, GW = 84, GH = 186, R = 37, BR = 17, TAU = Math.PI * 2;
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
   // Herkesin toplam puanı eşit (30): hız, zıplama, şut, kafa vuruşu. Güçler herkeste aynı.
   const STAT = { emin: [8, 7, 8, 7], ramazan: [6, 6, 10, 8], hamza: [5, 7, 8, 10], omer: [8, 10, 5, 7], fatih: [10, 8, 6, 6], safa: [7, 7, 8, 8] }, EVEN = [7.5, 7.5, 7.5, 7.5], mul = (v, k) => 1 + (v - 7.5) * k;
@@ -250,7 +250,47 @@ const Kafa = (() => {
   /* Giriş gösterisi: 19 saniye. Başlık, oyuncular sırayla, son 3 saniye geri sayım */
   const ENTER = [3.4, 6.2]; // oyuncuların sahaya düştüğü anlar
   const drop = (e, i) => cl((e - ENTER[i]) / .45, 0, 1);
+  /* Final koreografisi: taraftar dev pankartı elleriyle aşağıdan yukarı kaldırır, dalgalandırır, sonra görüntü tribüne geçer */
+  let tifo = null; const TW = 780, TH = 300;
+  function nah(x) { // yumruk, başparmak işaret ile orta parmağın arasından çıkar
+    x.lineWidth = 7; x.lineJoin = x.lineCap = 'round'; x.strokeStyle = '#1b1512'; const skin = '#f0bd92', dark = '#d8996b';
+    x.fillStyle = '#c4171f'; x.beginPath(); x.roundRect(-52, 78, 104, 90, 10); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.fillRect(-49, 96, 98, 12);
+    x.fillStyle = skin; x.beginPath(); x.roundRect(-46, 40, 92, 56, 16); x.fill(); x.stroke(); x.beginPath(); x.roundRect(-84, -36, 168, 112, 38); x.fill(); x.stroke();
+    for (const [X, Y, h] of [[-83, -60, 92], [-37, -66, 98], [4, -62, 94], [44, -52, 82]]) { x.fillStyle = skin; x.beginPath(); x.roundRect(X, Y, 41, h, 19); x.fill(); x.stroke(); x.strokeStyle = dark; x.lineWidth = 4; x.beginPath(); x.moveTo(X + 11, Y + 34); x.lineTo(X + 30, Y + 34); x.stroke(); x.strokeStyle = '#1b1512'; x.lineWidth = 7; }
+    x.save(); x.translate(-39, -44); x.rotate(-.12); x.fillStyle = '#e0a070'; x.beginPath(); x.ellipse(2, 26, 27, 16, 0, 0, TAU); x.fill(); x.fillStyle = skin; x.lineWidth = 7; x.strokeStyle = '#1b1512'; x.beginPath(); x.moveTo(-19, 30); x.lineTo(-19, -22); x.arc(0, -22, 19, Math.PI, 0); x.lineTo(19, 30); x.quadraticCurveTo(0, 42, -19, 30); x.fill(); x.stroke(); x.fillStyle = '#ffe9d8'; x.lineWidth = 3; x.beginPath(); x.roundRect(-11, -34, 22, 25, 10); x.fill(); x.stroke(); x.strokeStyle = dark; x.lineWidth = 4; x.beginPath(); x.moveTo(-9, 6); x.lineTo(9, 6); x.stroke(); x.restore(); // başparmak ucu iki parmağın arasından bakar
+  }
+  const cloth = () => tifo ||= layer(TW, TH, (x) => {
+    x.fillStyle = LACI; x.fillRect(0, 0, TW, TH); x.save(); x.translate(200, 150); for (let i = 0; i < 24; i++) { x.fillStyle = i % 2 ? '#f7c81c' : '#1d3288'; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 900, i / 24 * TAU, (i + 1) / 24 * TAU); x.fill(); } x.restore();
+    x.fillStyle = '#0b1742'; x.beginPath(); x.moveTo(372, 0); x.lineTo(TW, 0); x.lineTo(TW, TH); x.lineTo(330, TH); x.fill(); x.strokeStyle = SARI; x.lineWidth = 14; x.strokeRect(7, 7, TW - 14, TH - 14);
+    x.save(); x.translate(196, 150); x.scale(1.02, 1.02); nah(x); x.restore();
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.strokeStyle = '#050a1e'; x.lineWidth = 16; x.font = `900 138px ${FONT}`; x.strokeText('NAH', 565, 100, 380); x.fillStyle = '#fff'; x.fillText('NAH', 565, 100, 380); x.font = `900 92px ${FONT}`; x.strokeText('ALIRSIN', 565, 212, 380); x.fillStyle = SARI; x.fillText('ALIRSIN', 565, 212, 380);
+  });
+  // Öndeki taraftarlar: kollar havada. up 0-1: kolların kalkışı
+  function ultras(x, y, z, n, T, up, q, grip) {
+    for (let i = 0; i < n; i++) {
+      const k = i + q, X = (i + .5) / n * (W + 80) - 40 + (rn(k) - .5) * 18, hop = Math.abs(Math.sin(T * 4.4 + rn(k + 3) * 2.2)) * 11 * z, Y = y + rn(k + 5) * 14 * z - hop, skin = SKIN[k % 5], top = k % 3 ? '#16297c' : SARI; x.save(); x.translate(X, Y); x.scale(z, z); x.lineCap = x.lineJoin = 'round';
+      for (const d of [-1, 1]) { const sw = grip ? 0 : Math.sin(T * 5 + k + d) * 11, hx = d * (27 + 5 * rn(k + 9)) + sw, hy = 14 - 86 * up; for (const [c, w] of [['#11131c', 19], [top, 14]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(d * 24, 34); x.quadraticCurveTo(d * 40, 4, hx, hy + 14); x.stroke(); } x.fillStyle = skin; x.strokeStyle = '#11131c'; x.lineWidth = 2.5; x.beginPath(); x.roundRect(hx - 9, hy - 9, 18, 21, 8); x.fill(); x.stroke(); x.beginPath(); for (const f of [-3, 3]) { x.moveTo(hx + f, hy - 6); x.lineTo(hx + f, hy + 2); } x.lineWidth = 1.5; x.stroke(); }
+      x.fillStyle = top; x.strokeStyle = '#11131c'; x.lineWidth = 3; x.beginPath(); x.roundRect(-32, 20, 64, 130, 20); x.fill(); x.stroke(); x.fillStyle = skin; x.beginPath(); x.arc(0, 0, 22, 0, TAU); x.fill(); x.stroke();
+      x.fillStyle = HAIR[(k * 3) % 5]; x.beginPath(); x.arc(0, -3, 22.5, Math.PI * .98, TAU * 1.01); x.quadraticCurveTo(0, -12, -22, -3); x.fill(); x.fillStyle = '#11131c'; for (const d of [-8, 8]) { x.beginPath(); x.arc(d, 1, 2.6, 0, TAU); x.fill(); } x.fillStyle = '#7a1720'; x.beginPath(); x.ellipse(0, 11, 6, 3 + 3 * Math.abs(Math.sin(T * 6 + k)), 0, 0, TAU); x.fill();
+      for (let c = 0; c < 6; c++) { x.fillStyle = c % 2 ? SARI : LACI; x.fillRect(-27 + c * 9, 20, 9, 12); } x.restore();
+    }
+  }
+  function koreo(x, e, T) {
+    const ez = (a, b) => { const u = cl((e - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }, near = e > 8; x.save(); x.fillStyle = '#050814'; x.fillRect(0, 0, W, H);
+    const z = near ? 2.1 - .25 * ez(8, 11) : 1.6 + .1 * ez(0, 8), px = near ? -300 - 330 * ez(8, 11) : (W - W * z) / 2; x.drawImage(fansPic, px, near ? -60 : -8, W * z, (TOP + 2) * z); x.fillStyle = `rgba(3,6,20,${near ? .2 : .42})`; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 8; i++) { const X = 60 + i * 126, Y = 70 + rn(i + 40) * 170, r = 46 + 13 * Math.sin(T * 17 + i * 4), c = GLOW[i % 2], g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, 'rgba(255,250,225,.95)'); g.addColorStop(.2, rgba(c, .75)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(X - r, Y - r, r * 2, r * 2); } // tribünde meşaleler
+    for (let i = 0; i < 4; i++) { const lx = 130 + i * 247, a = Math.PI / 2 + Math.sin(T * 1.1 + i * 1.7) * .6, g = x.createLinearGradient(lx, 0, lx + Math.cos(a) * 520, 520); g.addColorStop(0, 'rgba(190,210,255,.34)'); g.addColorStop(1, 'rgba(190,210,255,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(lx, -10); x.lineTo(lx + Math.cos(a - .08) * 640, Math.sin(a - .08) * 640); x.lineTo(lx + Math.cos(a + .08) * 640, Math.sin(a + .08) * 640); x.fill(); } x.globalCompositeOperation = 'source-over';
+    if (!near) {
+      const up = ez(1.7, 4.4), im = cloth(), X0 = (W - TW) / 2, Y0 = 520 - 462 * up, st = 3, amp = 5 + 9 * up;
+      if (up > 0) for (let X = 0; X < TW; X += st) { const f = X * .0125 - T * 3.4, dy = Math.sin(f) * amp + Math.sin(f * 2.3 + 1) * amp * .3, sl = Math.cos(f), k = im.width / TW; x.drawImage(im, X * k, 0, st * k, im.height, X0 + X, Y0 + dy, st + .7, TH + Math.sin(f + 1) * 6); x.fillStyle = sl > 0 ? `rgba(0,0,20,${.3 * sl})` : `rgba(255,255,255,${-.16 * sl})`; x.fillRect(X0 + X, Y0 + dy, st + .7, TH + Math.sin(f + 1) * 6); }
+      ultras(x, 418, .92, 13, T, .35 + .65 * ez(1.3, 2.6), 10, up > 0); ultras(x, 474, 1.15, 10, T, .12, 60, false);
+      const a = cl(e / .3, 0, 1) * cl((1.9 - e) / .3, 0, 1); if (a > 0) { x.globalAlpha = a; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; for (const [t, y, q, c] of [['BÜYÜK FİNAL', 170, 96, '#fff'], [cup, 256, cup.length > 14 ? 40 : 50, SARI]]) { x.font = `900 ${q}px ${FONT}`; x.lineWidth = q / 7; x.strokeStyle = '#080c16'; x.strokeText(t, W / 2, y, 900); x.fillStyle = c; x.fillText(t, W / 2, y, 900); } x.globalAlpha = 1; }
+    } else { ultras(x, 285, .95, 13, T, 1, 30, false); ultras(x, 365, 1.25, 10, T, 1, 80, false); ultras(x, 455, 1.7, 7, T, 1, 120, false); }
+    for (let i = 0; i < 70; i++) { const Y = (rn(i) * H + T * (70 + 70 * rn(i + 5))) % (H + 20) - 10, X = rn(i + 9) * W + Math.sin(T * 2 + i) * 18; x.save(); x.globalAlpha = ez(3.6, 4.6); x.translate(X, Y); x.rotate(T * 3 + i); x.fillStyle = i % 3 ? SARI : i % 2 ? '#fff' : '#3c5be0'; x.fillRect(-4, -2.5, 8, 5); x.restore(); }
+    const cut = Math.max(cl(1 - Math.abs(e - 8) / .25, 0, 1), cl((e - KOREO + .35) / .35, 0, 1)); if (cut) { x.fillStyle = `rgba(255,255,255,${cut * .85})`; x.fillRect(0, 0, W, H); } x.restore();
+  }
   function intro(x, s, who, T) {
+    if (s.t > INTRO) return koreo(x, INTRO + KOREO - s.t, T);
     const e = INTRO - s.t, dim = cl(1 - (e - 11) / 1.5, 0, 1), cnt = Math.ceil(s.t); x.save(); x.fillStyle = `rgba(3,5,14,${.68 * dim})`; x.fillRect(0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     if (dim > 0) { x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const lx = 80 + i * 168, tx = e > ENTER[1] ? (i % 2 ? 240 : 760) : e > ENTER[0] ? 240 : W / 2 + Math.sin(T * 1.7 + i * 1.3) * 430, a = Math.atan2(G - 30, tx + Math.sin(T * 2 + i) * 40 - lx); const g = x.createLinearGradient(lx, 0, lx + Math.cos(a) * 520, Math.sin(a) * 520), c = i % 2 ? '255,214,60' : '120,150,255'; g.addColorStop(0, `rgba(${c},${.4 * dim})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.beginPath(); x.moveTo(lx, -10); x.lineTo(lx + Math.cos(a - .07) * 640, Math.sin(a - .07) * 640); x.lineTo(lx + Math.cos(a + .07) * 640, Math.sin(a + .07) * 640); x.fill(); } x.globalCompositeOperation = 'source-over'; }
     // tribünde yanan meşaleler
@@ -280,7 +320,7 @@ const Kafa = (() => {
     const c = Math.max(0, Math.ceil(s.c)), hot = c <= 10 && s.f === 1 || s.h === 3; x.fillStyle = '#07090d'; x.beginPath(); x.roundRect(W / 2 - 38, 46, 76, 44, 20); x.fill(); x.strokeStyle = hot ? '#ff5548' : '#59626f'; x.lineWidth = 2; x.stroke(); const col = hot ? '#ff5548' : s.fog ? '#ff8a7a' : '#f1f4f8'; x.textAlign = 'center'; if (s.h === 3) { x.fillStyle = col; x.font = `900 15px ${FONT}`; x.fillText('ALTIN', W / 2, 61); x.fillText('GOL', W / 2, 77); } else { digits(x, String(c / 60 | 0), W / 2 - 22, 68, 21, col); x.fillStyle = col; x.fillRect(W / 2 - 11, 62, 3, 3); x.fillRect(W / 2 - 11, 71, 3, 3); digits(x, String(c % 60).padStart(2, '0'), W / 2 + 11, 68, 21, col); x.fillStyle = '#c4ccd8'; x.font = `800 10px ${FONT}`; x.fillText(`${s.h}. YARI`, W / 2, 97); }
   }
   function draw(cv, s, who, bits, litter = []) {
-    cup = s.cup || '';
+    cup = s.cup || 'EMOI KUPASI';
     const w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round(w * H / W); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'); const e0 = INTRO - s.t, jolt0 = s.f === 0 ? Math.max(...ENTER.map((t) => (e0 > t + .4 && e0 < t + .8 ? 1 - (e0 - t - .4) / .4 : 0)), e0 > INTRO - 3 ? Math.max(0, 1 - (Math.ceil(s.t) - s.t) * 5) * .7 : 0) * 9 : 0, now0 = performance.now(), jolt = jolt0 + quake(now0); x.setTransform(w / W, 0, 0, w / W, jolt * Math.sin(now0 / 17), jolt * Math.cos(now0 / 13)); if (!back) stage(); const T = performance.now() / 1000;
     if (T - fansAt > .045) { fansAt = T; fansPic ||= layer(W, TOP + 2, () => {}); const y = fansPic.getContext('2d'); y.setTransform(1.6, 0, 0, 1.6, 0, 0); y.drawImage(back, 0, 0, W, TOP + 4); crowd(y, T, s.f === 3 || s.f === 0 || s.f === 4 || (s.f === 2 && s.last) || litter.some((o) => T - o.at < 1.5)); } x.drawImage(fansPic, 0, 0, W, TOP + 2); /* tribün saniyede 20 kare yeter */ x.drawImage(grass, 0, TOP, W, H - TOP); x.drawImage(shade, 0, 0, W, H); x.drawImage(nets[0], 0, 0, 170, H); x.drawImage(nets[1], W - 170, 0, 170, H); const goalIn = s.b.x < GW - 4 || s.b.x > W - GW + 4; if (s.wx) field(x, s.wx, T); if (s.fog > 0 && s.f !== 4) smoke(x, Math.max(0, Math.min(1, s.fog / 1.5, (EXTRA + .4 - s.fog) / 1.5)), T, false); if (goalIn) ball(x, s.b, T); junk(x, litter, T, false);
     s.p.forEach((q, i) => {
@@ -292,12 +332,12 @@ const Kafa = (() => {
     });
     if (!goalIn) ball(x, s.b, T); junk(x, litter, T, true); for (const e of [0, 1]) { if (s.hard) guard(x, s, e, T); if (s.p[e].wall) wall(x, e, s.p[e].wall); } x.drawImage(nets[2], 0, 0, 170, H); x.drawImage(nets[3], W - 170, 0, 170, H); splinters(x, T); if (s.wx) weather(x, s.wx, T); if (s.f) s.p.forEach((p, i) => tag(x, p, i, who[i].tag || who[i].name));
     if (s.f === 4) flare(x, s, T); else if (T - fogEnd < 2.2 && fogOf) fog(x, fogOf[0], fogOf[1], fogOf[2] + T - fogEnd, .3 * (1 - (T - fogEnd) / 2.2), T); if (s.fog > 0 && s.f !== 4) { const a = Math.min(1, s.fog / 1.5, (EXTRA + .4 - s.fog) / 1.5); smoke(x, Math.max(0, a), T, true); } /* ek süre: kırmızı duman */ if (s.f === 0) intro(x, s, who, T);
-    if (s.b.y < 104 && Math.abs(s.b.x - W / 2) < 200) { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(s.b.x, 110); x.lineTo(s.b.x - 9, 124); x.lineTo(s.b.x + 9, 124); x.fill(); } board(x, s, who);
+    if (s.b.y < 104 && Math.abs(s.b.x - W / 2) < 200) { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(s.b.x, 110); x.lineTo(s.b.x - 9, 124); x.lineTo(s.b.x + 9, 124); x.fill(); } if (s.f || s.t <= INTRO) board(x, s, who);
     const big = (t, z, col = '#fff') => { x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${z}px ${FONT}`; x.lineWidth = z / 8; x.lineJoin = 'round'; x.strokeStyle = '#080c16'; x.strokeText(t, W / 2, 205); x.fillStyle = col; x.fillText(t, W / 2, 205); };
     if (s.f === 2) big('GOL!', 120 + 10 * Math.sin(s.t * 14), KIT[s.last > 0 ? 0 : 1]); if (s.f === 5) big(s.h === 2 ? 'İLK YARI BİTTİ' : 'BERABERE, ALTIN GOL', s.h === 2 ? 74 : 60, s.h === 2 ? '#fff' : SARI); if (s.f === 1 && s.fog > EXTRA - 1.6) big('+15 SANİYE', 64, '#ff8a7a');
     if (bits) for (const q of bits) { q.x += q.vx; q.y += q.vy; q.vy += .12; q.a += .2; x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.fillStyle = q.c; x.fillRect(-5, -3, 10, 6); x.restore(); }
   }
   const confetti = () => Array.from({ length: 130 }, () => ({ x: W * Math.random(), y: -20 - Math.random() * 260, vx: Math.random() * 2 - 1, vy: 1 + Math.random() * 2.5, a: Math.random() * 6, c: ['#2ec4c6', '#f0803c', '#ffd34d', '#ff6b8a', '#7ddc9a'][Math.random() * 5 | 0] }));
-  return { W, H, HALF, DT, INTRO, ENTER, STAT, POWER, create, step, pack, unpack, bot, draw, look, confetti, throwIn, poop, gift, torch, shake };
+  return { W, H, HALF, DT, INTRO, KOREO, ENTER, STAT, POWER, create, step, pack, unpack, bot, draw, look, confetti, throwIn, poop, gift, torch, shake };
 })();
 if (typeof module !== 'undefined') module.exports = Kafa;
