@@ -14,11 +14,12 @@ const Net = (() => {
   const all = (o) => { cast(o); cb.mesaj?.(o); };
   const to = (id, o) => { if (id === peer?.id) cb.mesaj?.(o); else put(con.get(id), o); };
   function close(why) { const was = !!peer; on = false; clearInterval(timer); Voice.stop(); const p = peer; peer = null; con.clear(); code = ''; boss = false; p?.destroy(); if (was) cb.koptu?.(why || ''); }
+  const STALE = 'Emoi odası az önce kapandı, yenileniyor. Bir dakika sonra tekrar dene.';
   const FAIL = { 'peer-unavailable': 'Bu kodla açık bir oda yok. Kodu kontrol et.', network: 'İnternete bağlanılamadı.', 'server-error': 'Oda sunucusuna ulaşılamadı. Biraz sonra dene.', 'browser-incompatible': 'Bu tarayıcı arkadaşla oyunu desteklemiyor.' };
   function open(id) {
     return new Promise((ok, no) => {
       const p = peer = id ? new Peer(id, OPT) : new Peer(OPT); p.on('open', () => ok(p));
-      p.on('error', (e) => { if (p !== peer) return; if (e.type === 'unavailable-id') { peer = null; p.destroy(); return no(e); } if (on) return; close(FAIL[e.type] || 'Bağlantı kurulamadı. Tekrar dene.'); no(e); });
+      p.on('error', (e) => { if (p !== peer) return; if (e.type === 'unavailable-id') { peer = null; p.destroy(); return no(e); } if (on) return; close(code === 'EMOI' && e.type === 'peer-unavailable' ? STALE : FAIL[e.type] || 'Bağlantı kurulamadı. Tekrar dene.'); no(e); });
       p.on('disconnected', () => { if (p === peer && on && !p.destroyed) setTimeout(() => { if (p === peer && p.disconnected && !p.destroyed) p.reconnect(); }, 1500); });
       p.on('call', (c) => { if (!cb.tanidik?.(c.peer)) return c.close(); c.answer(); c.on('stream', (st) => Voice.play(c.peer, st)); });
     });
@@ -34,12 +35,17 @@ const Net = (() => {
     const id = k.peer; let c = con.get(id); if (!c) { if (con.size >= MAX - 1) return k.on('open', () => { k.send({ t: 'dolu' }); setTimeout(() => k.close(), 500); }); con.set(id, c = { heard: performance.now(), seen: -1, key: {} }); }
     const slot = k.label === 'hiz' ? 'hiz' : 'ana'; if (c[slot]) return k.on('open', () => k.close()); c[slot] = k; wire(k, id, slot);
   }
+  const lead1 = (p, c) => { boss = true; code = c; on = true; beats(); p.on('connection', accept); cb.girdi?.(p.id, cb.kimlik()); say(''); };
+  // Sabit Emoi odası: oda boşsa giren kurmuş sayılır, doluysa katılır
+  async function emoi() {
+    close(); if (window.claude) return say('kapali'); say('Emoi odasına giriliyor'); try { lead1(await open(PRE + 'EMOI'), 'EMOI'); } catch (e) { if (e.type === 'unavailable-id') return join('EMOI'); }
+  }
   async function host() {
     close(); if (window.claude) return say('kapali'); boss = true; say('Oda kuruluyor');
-    for (let i = 0; i < 3; i++) { const c = [...crypto.getRandomValues(new Uint8Array(5))].map((v) => ABC[v % ABC.length]).join(''); try { const p = await open(PRE + c); boss = true; code = c; on = true; beats(); p.on('connection', accept); cb.girdi?.(p.id, cb.kimlik()); return say(''); } catch (e) { if (e.type !== 'unavailable-id') return; } } close('Oda kurulamadı. Tekrar dene.');
+    for (let i = 0; i < 3; i++) { const c = [...crypto.getRandomValues(new Uint8Array(5))].map((v) => ABC[v % ABC.length]).join(''); try { return lead1(await open(PRE + c), c); } catch (e) { if (e.type !== 'unavailable-id') return; } } close('Oda kurulamadı. Tekrar dene.');
   }
   async function join(c) {
-    c = String(c).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 5) return say('Kod 5 harf ya da rakam olmalı.'); close(); if (window.claude) return say('kapali'); say('Odaya giriliyor');
+    c = String(c).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c !== 'EMOI' && c.length !== 5) return say('Kod 5 harf ya da rakam olmalı.'); close(); if (window.claude) return say('kapali'); say('Odaya giriliyor');
     try { const p = await open(), id = PRE + c, k = { heard: performance.now(), seen: -1, key: {} }; code = c; con.set(id, k); for (const s of ['ana', 'hiz']) { k[s] = p.connect(id, { label: s, reliable: s === 'ana', serialization: 'json' }); wire(k[s], id, s); } setTimeout(() => { if (p === peer && !on) close('Bağlanılamadı. Aynı Wi-Fi ağındayken deneyin.'); }, 15000); } catch {}
   }
   const bits = (k) => [+!!k.l, +!!k.r, +!!k.j, +!!k.k, +!!k.d, k.w | 0], keys = (a) => ({ l: !!a?.[0], r: !!a?.[1], j: !!a?.[2], k: !!a?.[3], d: !!a?.[4], w: a?.[5] >= 1 && a[5] <= 4 ? a[5] | 0 : 0 });
@@ -74,5 +80,5 @@ const Net = (() => {
     function stop() { held = false; stream?.getTracks().forEach((t) => t.stop()); stream = null; for (const id of new Set([...calls.keys(), ...ear.keys()])) gone(id); cb.ben?.(false); }
     return { down, up, stop, play, gone, ring, ear };
   })();
-  return { cb, host, join, close, ask, cast, all, to, drop, push, guest, shown, reset, Voice, keysOf: (id) => con.get(id)?.key || {}, get on() { return on; }, get boss() { return on && boss; }, get id() { return peer?.id; }, get code() { return code; }, get rtt() { return rtt; }, get busy() { return !!peer; } };
+  return { cb, host, emoi, join, close, ask, cast, all, to, drop, push, guest, shown, reset, Voice, keysOf: (id) => con.get(id)?.key || {}, get on() { return on; }, get boss() { return on && boss; }, get id() { return peer?.id; }, get code() { return code; }, get rtt() { return rtt; }, get busy() { return !!peer; } };
 })();

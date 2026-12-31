@@ -1,6 +1,6 @@
 'use strict';
 // Oda: kim var, kim oynuyor, turnuva sırası, izleyici hareketleri ve menüdeki oda bölümü.
-let kim = 'pc', haber = '';
+let kim = 'pc', haber = '', davetli = false;
 const warn = (t) => { $('uyari').textContent = t; $('uyari').hidden = !t; clearTimeout(warn.t); warn.t = setTimeout(() => { $('uyari').hidden = true; }, 4000); };
 const Oda = (() => {
   const clean = (t, n) => String(t ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, n), WAIT = { mesale: 120, bok: 4, yuh: 4, yazi: 1.5 };
@@ -93,7 +93,7 @@ const Oda = (() => {
   setInterval(() => { if (g && !$('seyir').hidden) bar(); }, 500);
   function ciz() {
     const fr = kim === 'ark', ok = Net.on, me = who(Net.id), n = players().length; for (const [id, k] of [['kPc', 'pc'], ['kArk', 'ark']]) $(id).setAttribute('aria-pressed', kim === k);
-    $('hesap').textContent = `★ ${store.get('yildiz', 0)} ${store.get('ad', '')}`; $('pcKutu').hidden = fr; $('oda').hidden = !fr; $('mik').hidden = !ok; $('odaGir').hidden = ok || Net.busy; $('odaKod').hidden = !ok; $('kod').textContent = Net.code; $('rol').hidden = !ok; $('kisiler').hidden = !ok; $('odaHaber').textContent = haber;
+    $('hesap').textContent = `★ ${store.get('yildiz', 0)} ${store.get('ad', '')}`; $('pcKutu').hidden = fr; $('oda').hidden = !fr; $('mik').hidden = !ok; $('odaGir').hidden = ok || Net.busy; $('odaKod').hidden = !ok; $('kod').textContent = Net.code === 'EMOI' ? 'Emoi' : Net.code; $('yeniOda').hidden = Net.code !== 'EMOI' || (Net.boss && list.length > 1); $('rol').hidden = !ok; $('kisiler').hidden = !ok; $('odaHaber').textContent = haber;
     $('kisiler').replaceChildren(...(ok ? list : []).map((p) => { const li = document.createElement('li'), i = document.createElement('img'), s = document.createElement('span'), y = document.createElement('small'); li.className = p.rol; i.src = `kafa/${p.kafa}-normal.webp`; i.alt = ''; s.textContent = p.ad; y.textContent = `★ ${p.y}` + (p.rol === 's' ? ' izleyici' : ''); li.append(i, s, y); return li; }));
     $('rO').setAttribute('aria-pressed', me?.rol === 'o'); $('rS').setAttribute('aria-pressed', me?.rol === 's'); $('basla').hidden = fr && !Net.boss; if (!$('basla').disabled) $('basla').textContent = fr && n > 2 ? `${n}'lü turnuvayı başlat`.replace(/^([3-4])'lü/, "$1'lü").replace("5'lü", "5'li") : 'Maça başla';
     $('bekle').textContent = !fr || !ok ? '5 gol atan kazanır.' : n < 2 ? 'Bir oyuncu daha bekleniyor.' : !Net.boss ? 'Oyunu odayı kuran başlatır.' : n > 2 ? 'İlk iki kişi finale kalır. Birinci 5, ikinci 2 yıldız alır.' : '5 gol atan kazanır.';
@@ -101,11 +101,12 @@ const Oda = (() => {
   function maca() { $('jokerSec').hidden = $('yaziF').hidden = true; clearInterval(boardT); bar(); }
 
   /* ---- Düğmeler ---- */
-  $('kPc').onclick = () => { kim = 'pc'; haber = ''; Net.close(); menu(); }; $('kArk').onclick = () => { kim = 'ark'; menu(); };
-  $('odaKur').onclick = () => { haber = ''; audio(); Net.host(); }; $('odaCik').onclick = () => { haber = ''; Net.close(); };
+  $('kPc').onclick = () => { kim = 'pc'; haber = ''; Net.close(); menu(); }; $('kArk').onclick = () => { if (kim === 'ark' && Net.busy) return; kim = 'ark'; if (!davetli) emoiGir(); else menu(); }; $('emoiGir').onclick = () => emoiGir();
+  function emoiGir() { haber = ''; audio(); Net.emoi(); menu(); }
+  $('odaKur').onclick = $('yeniOda').onclick = () => { haber = ''; audio(); Net.host(); }; $('odaCik').onclick = () => { haber = ''; Net.close(); };
   $('odaForm').onsubmit = (e) => { e.preventDefault(); $('odaYaz').blur(); haber = ''; audio(); Net.join($('odaYaz').value); };
   $('rO').onclick = () => Net.ask({ t: 'rol', r: 'o' }); $('rS').onclick = () => Net.ask({ t: 'rol', r: 's' });
-  $('davet').onclick = async () => { const web = location.protocol === 'https:' && !window.Capacitor, d = { title: 'Kafa Topu', text: `Kafa Topu oynayalım! Oda kodu: ${Net.code}` }; if (web) d.url = location.href.split('#')[0] + '#' + Net.code; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.text + (d.url ? ' ' + d.url : '')); warn('Davet kopyalandı, arkadaşına yapıştır.'); } } catch (e) { if (e.name !== 'AbortError') warn('Paylaşılamadı. Kodu arkadaşına söyle.'); } };
+  $('davet').onclick = async () => { const web = location.protocol === 'https:' && !window.Capacitor, d = { title: 'Kafa Topu', text: `Kafa Topu oynayalım! ${Net.code === 'EMOI' ? 'Emoi odasındayım.' : 'Oda kodu: ' + Net.code}` }; if (web) d.url = location.href.split('#')[0] + '#' + Net.code; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(d.text + (d.url ? ' ' + d.url : '')); warn('Davet kopyalandı, arkadaşına yapıştır.'); } } catch (e) { if (e.name !== 'AbortError') warn('Paylaşılamadı. Kodu arkadaşına söyle.'); } };
   for (const b of $('seyir').children) b.onclick = () => { const k = b.dataset.is; if (k === 'yazi') { $('yaziF').hidden = !$('yaziF').hidden; if (!$('yaziF').hidden) $('yaziY').focus(); } else if (k === 'joker') { if (!g) return; $('jokerSec').replaceChildren(...g.who.map((w, i) => { const x = document.createElement('button'), im = document.createElement('img'); im.src = w.faces.normal.src; im.alt = ''; x.append(im, `${w.name} için gol`); x.onclick = () => { $('jokerSec').hidden = true; Net.ask({ t: 'joker', w: i }); }; return x; })); $('jokerSec').hidden = !$('jokerSec').hidden; } else Net.ask({ t: k }); };
   $('yaziF').onsubmit = (e) => { e.preventDefault(); const v = $('yaziY').value.trim(); if (v) Net.ask({ t: 'yazi', m: v }); $('yaziY').value = ''; $('yaziY').blur(); $('yaziF').hidden = true; };
   $('mik').onpointerdown = (e) => { e.preventDefault(); try { $('mik').setPointerCapture(e.pointerId); } catch {} Net.Voice.down(); }; $('mik').onpointerup = $('mik').onpointercancel = $('mik').onlostpointercapture = () => Net.Voice.up();
@@ -119,7 +120,7 @@ const Oda = (() => {
     girdi: enter, cikti: (id) => { speak(id, '', false); leave(id); }, istek: request, mesaj: message, uyari: warn, ben: own,
     koptu: (why) => { haber = why; clearTimeout(nextT); list = []; game = live = null; talk.clear(); $('duy').hidden = true; duck(); if (g?.net) { $('menuye').onclick(null, true); if (why) warn(why); } menu(); },
   });
-  if (/^#[A-Z0-9]{5}$/i.test(location.hash)) { kim = 'ark'; $('odaYaz').value = location.hash.slice(1).toUpperCase(); haber = 'Davet geldi. Kafanı seç, sonra Katıl düğmesine dokun.'; }
+  if (/^#(EMOI|[A-Z0-9]{5})$/i.test(location.hash)) { kim = 'ark'; davetli = !/^#EMOI$/i.test(location.hash); $('odaYaz').value = location.hash.slice(1).toUpperCase(); haber = davetli ? 'Davet geldi. Kafanı seç, sonra Katıl düğmesine dokun.' : 'Davet geldi. Emoi odasına gir düğmesine dokun.'; if (!davetli) $('odaYaz').value = ''; }
   return { ciz, maca, bitti: (s) => { $('tekrar').hidden = true; if (g.sim) { const x = [...s], me = g; setTimeout(() => { if (g === me) result(x); }, 1200); } }, get list() { return list; }, get game() { return game; } };
 })();
 menu();

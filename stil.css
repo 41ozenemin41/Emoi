@@ -70,3 +70,4 @@ button{font-weight:500;border-radius:999px;background:#ffffff14;box-shadow:inset
 @media (pointer:coarse) and (orientation:landscape){#pad button,#seyir button{background:#2a3346b8}#guc button{background:linear-gradient(90deg,#8fa8ff80 var(--e,0%),#2a3346b8 0)}#guc button.on{background:#ffe08af2}}
 @media (max-width:480px){#seyir{gap:6px}#seyir button{min-width:0;flex:1;padding:0 4px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+#odaGir{flex-wrap:wrap}
