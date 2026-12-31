@@ -59,11 +59,11 @@ async function start(m) { // m: odadaki maç { ids, h: kafalar, ad: adlar, final
   if (!net && $('basla').disabled) return; $('basla').disabled = true; $('basla').textContent = 'Hazırlanıyor'; await audio(); $('basla').disabled = false; $('basla').textContent = 'Maça başla'; if (net && (!Net.on || start.last !== m)) return; if (!net && Net.on) return; if (g) stop(); if (net) Net.reset(); for (const k in key) key[k] = false; key.w = 0;
   const kt = net ? kits(...(m.g || [0, 0])) : kits(giy, 0), w = (c, n, i) => ({ name: n, tag: n, faces: faces(c), img: null, kit: kt[i] });
   g = { net, m, ids: m?.ids || [], me: net ? m.ids.indexOf(Net.id) : 0, sim: !net || Net.boss, s: Kafa.create(...heads), who: heads.map((c, i) => w(c, names[i], i)), at: performance.now(), acc: 0, bits: null, junk: [], miss: 0, missAt: 0, said: {}, done: false, raf: 0, timers: [] };
-  const fin = m?.final || (!net && location.hash === '#final'); // #final: finali bilgisayara karşı dene
-  g.s.host = g.sim; g.s.hard = fin ? 1 : 0; g.s.wx = m?.hava | 0; g.s.cup = m?.kupa || ''; if (fin && !m?.ara) g.s.t = Kafa.INTRO + Kafa.KOREO; if (m?.kisa) g.s.t = 3; g.intro = m?.kisa || m?.ara ? null : clip('giris', .8, { at: fin ? Kafa.KOREO - .3 : 0 }); if (fin && !m?.ara) g.mars = mars(); $('menu').hidden = true; $('son').hidden = $('mola').hidden = true; $('dur').hidden = false; $('oyun').hidden = false; $('gec').hidden = !!(m?.kisa || m?.ara) || (net && g.me < 0 && !g.sim); $('oyun').classList.toggle('seyirci', g.me < 0); $('seyir').hidden = g.me >= 0; $('sonTablo').hidden = true; Oda.maca(); document.activeElement?.blur();
+  const fin = m?.final || (!net && location.hash === '#dene-final'); // #dene-final: finali bilgisayara karşı dene
+  g.s.host = g.sim; g.s.hard = fin ? 1 : 0; g.s.wx = m?.hava | 0; g.s.cup = m?.kupa || ''; if (fin && !m?.ara) g.s.t = Kafa.INTRO + Kafa.KOREO; if (m?.kisa) g.s.t = 3; g.intro = m?.kisa || m?.ara ? null : clip('giris', .8, { at: fin ? Kafa.KOREO - .3 : 0 }); if (fin && !m?.ara) g.mars = mars(); $('menu').hidden = true; $('son').hidden = $('mola').hidden = true; $('dur').hidden = false; $('oyun').hidden = false; yon(); tamSor = !dolu(); $('gec').hidden = !!(m?.kisa || m?.ara) || (net && g.me < 0 && !g.sim); $('oyun').classList.toggle('seyirci', g.me < 0); $('seyir').hidden = g.me >= 0; $('sonTablo').hidden = true; Oda.maca(); document.activeElement?.blur();
   const loop = () => { if (!g) return; tick(); if (!g) return; Kafa.draw($('pic'), g.sim ? g.s : Net.shown(g.s, g.dt || 0), g.who, g.bits, g.junk); g.raf = requestAnimationFrame(loop); }; loop();
 }
-function stop() { if (!g) return; g.mars?.off(.1); cancelAnimationFrame(g.raf); g.timers.forEach(clearTimeout); g = null; quiet(); }
+function stop() { if (!g) return; g.mars?.off(.1); cancelAnimationFrame(g.raf); g.timers.forEach(clearTimeout); g = null; yon(); quiet(); }
 // Mola: ses saati de durur, böylece giriş müziği ile maç kaymaz
 function pause(e, far) { if (!g || g.done || g.mola) return; if (g.net && !far) { if (g.me < 0 && !g.sim) return e === 'gizli' ? 0 : settings(); return Net.ask({ t: 'mola' }); } g.mola = true; $('molaB').textContent = far ? `${far} oyunu durdurdu` : 'Oyun durdu'; $('devam').hidden = g.net && g.me < 0 && !g.sim; $('cik').hidden = false; $('cik').textContent = !g.net ? 'Menüye dön' : g.sim ? 'Maçı bitir, odaya dön' : 'Odadan çık'; release(); ctx.suspend(); $('mola').hidden = false; $('dur').hidden = true; }
 // Menüden ya da izlerken: oyun durmadan yalnız ayarlar
@@ -79,6 +79,20 @@ function mars() {
   for (const [m, at, len] of [[69, 2, .5], [72, 2.5, .5], [76, 3, .95], [74, 4, .7], [72, 4.75, .25], [77, 5, .95], [74, 6, .45], [76, 6.5, .45], [80, 7, .4], [81, 7.45, 1.7]]) { const n = at * B; ses(m, n, len * B, .055, 'sawtooth', 2600, .05, -4); ses(m, n, len * B, .045, 'square', 1700, .05, 5); }
   return { off(t = .3) { bus.gain.setTargetAtTime(0, ctx.currentTime, t); fb.gain.setTargetAtTime(0, ctx.currentTime, t); setTimeout(() => { bus.disconnect(); fb.disconnect(); }, 3000); } };
 }
+// Tam ekran ve yatay oyun. iPhone'da Safari buna izin vermez; orada ana ekrana ekleme anlatılır
+const el = document.documentElement, istek = el.requestFullscreen || el.webkitRequestFullscreen, dolu = () => document.fullscreenElement || document.webkitFullscreenElement;
+const tamVar = !!istek && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), app = !!navigator.standalone || matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches || !!window.Capacitor?.isNativePlatform?.();
+const elde = matchMedia('(pointer:coarse)'), dik = matchMedia('(orientation:portrait)'), iphone = /iPhone|iPod/.test(navigator.userAgent);
+async function tamAc() { if (!tamVar || app || dolu()) return; try { await istek.call(el, { navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch {} }
+function tamDugme() { if (tamVar) { if (dolu()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else tamAc(); } else $('ekle').hidden = false; }
+const medya = [];
+function yon() {
+  const on = !!g && elde.matches && dik.matches; if (on === el.classList.contains('don')) return;
+  if (!medya.length) for (const sh of document.styleSheets) try { for (const r of sh.cssRules) if (r.media && /orientation|max-/.test(r.media.mediaText)) medya.push([r, r.media.mediaText]); } catch {}
+  const ters = { landscape: 'portrait', portrait: 'landscape', 'max-height': 'max-width', 'max-width': 'max-height' };
+  for (const [r, t] of medya) r.media.mediaText = on ? t.replace(/landscape|portrait|max-height|max-width/g, (k) => ters[k]) : t; el.classList.toggle('don', on);
+}
+dik.addEventListener('change', yon); elde.addEventListener('change', yon);
 function later(fn, ms) { const x = g; g.timers.push(setTimeout(() => { if (g === x) fn(); }, ms)); }
 function tick() {
   const now = performance.now(), dt = Math.min(.25, (now - g.at) / 1000); g.at = now; g.dt = dt; if (g.done || g.mola || document.hidden) return; g.acc += dt;
@@ -127,7 +141,7 @@ const tut = {}; // çok kısa dokunuş da sayılsın: tuş en az 60 ms basılı 
 function apply() { const on = new Set(fingers.values()), n = performance.now(); for (const k in tut) if (tut[k] > n) on.add(k); for (const b of pads) { key[b.dataset.k] = on.has(b.dataset.k); b.classList.toggle('bas', on.has(b.dataset.k)); } }
 function release() { fingers.clear(); for (const k in tut) delete tut[k]; for (const k in key) key[k] = false; key.w = 0; apply(); }
 for (const b of pads) b.onpointerdown = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, b.dataset.k); if ('jkd'.includes(b.dataset.k)) tut[b.dataset.k] = performance.now() + 60; apply(); };
-$('pad').addEventListener('pointermove', (e) => { const k = fingers.get(e.pointerId); if (k !== 'l' && k !== 'r') return; const a = pads[0].getBoundingClientRect(), b = pads[1].getBoundingClientRect(), n = e.clientX < (a.right + b.left) / 2 ? 'l' : 'r'; if (n !== k) { fingers.set(e.pointerId, n); apply(); } });
+$('pad').addEventListener('pointermove', (e) => { const k = fingers.get(e.pointerId); if (k !== 'l' && k !== 'r') return; const a = pads[0].getBoundingClientRect(), b = pads[1].getBoundingClientRect(), n = (el.classList.contains('don') ? e.clientY < (a.bottom + b.top) / 2 : e.clientX < (a.right + b.left) / 2) ? 'l' : 'r'; if (n !== k) { fingers.set(e.pointerId, n); apply(); } });
 for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { if (fingers.delete(e.pointerId)) { apply(); setTimeout(apply, 65); } });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running' && !g?.mola) ctx.resume(); }); // telefon araması gibi kesintiden sonra ses geri gelsin
@@ -136,7 +150,11 @@ document.addEventListener('visibilitychange', () => { if (!ctx) return; if (docu
 $('vol').value = store.get('ses', 100); $('vol').oninput = () => { store.set('ses', +$('vol').value); if (out) out.gain.setTargetAtTime(VOL(+$('vol').value), ctx.currentTime, .03); }; $('vol').onchange = () => $('vol').blur();
 $('volT').value = store.get('taraftar', 100); $('volT').oninput = () => { store.set('taraftar', +$('volT').value); if (crowd) crowd.gain.setTargetAtTime(VOL(+$('volT').value), ctx.currentTime, .03); }; $('volT').onchange = () => $('volT').blur(); $('ayarla').onclick = settings; $('giyin').onclick = dolap; $('dolapK').onclick = () => { $('dolap').hidden = true; };
 $('volK').value = store.get('konusma', 100); $('volK').oninput = () => { store.set('konusma', +$('volK').value); Net.Voice.volume(VOL(+$('volK').value)); }; $('volK').oninput(); $('volK').onchange = () => $('volK').blur();
-$('basla').onclick = () => (kim === 'ark' ? Net.ask({ t: 'baslat' }) : start()); $('tekrar').onclick = () => start(); $('dur').onclick = pause; $('devam').onclick = unpause; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') g?.mola ? unpause() : pause(); });
+$('tam').onclick = $('tamO').onclick = tamDugme; $('ekleK').onclick = () => { $('ekle').hidden = true; }; $('tam').hidden = app || (!tamVar && !iphone) || (!tamVar && !!window.claude); $('tamO').hidden = app || !tamVar;
+if (iphone && !app && !window.claude && !store.get('ekle', 0)) { store.set('ekle', 1); $('ekle').hidden = false; }
+// Maç başlayınca ilk dokunuşta tam ekrana geçer (tarayıcı dokunuş ister)
+let tamSor = false; document.addEventListener('pointerup', () => { if (tamSor && g && elde.matches) { tamSor = false; tamAc(); } });
+$('basla').onclick = () => { if (elde.matches) tamAc(); return kim === 'ark' ? Net.ask({ t: 'baslat' }) : start(); }; $('tekrar').onclick = () => start(); $('dur').onclick = pause; $('devam').onclick = unpause; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') g?.mola ? unpause() : pause(); });
 $('menuye').onclick = $('cik').onclick = (e, far) => { ctx?.resume(); $('mola').hidden = true; if (Net.on && !far) return Net.boss ? Net.ask({ t: 'lobi' }) : Net.close(); stop(); $('oyun').hidden = true; $('menu').hidden = false; menu(); };
 const skip = (e, far) => { if (g?.s.f === 0) { if (g.net && !far) return Net.ask({ t: 'gec' }); g.s.t = Math.min(g.s.t, 3); g.intro?.off(.2); g.intro = null; g.mars?.off(.15); g.mars = null; } $('gec').blur(); }; $('gec').onclick = skip;
 

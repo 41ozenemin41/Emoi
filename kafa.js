@@ -1,7 +1,7 @@
 'use strict';
 // Kafa topu: iki koca kafa, bir top, beş gol. Oyunun kuralları ve çizimi; bağlantı duello.js'te.
 const Kafa = (() => {
-  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, KOREO = 11, FLARE = 6, FLY = 1.3, DT = 1 / 120, GW = 84, GH = 186, R = 37, BR = 17, TAU = Math.PI * 2;
+  const W = 1000, H = 500, G = 412, HALF = 90, EXTRA = 15, INTRO = 19, KOREO = 11, FLARE = 6, FLY = 1.3, DT = 1 / 120, GW = 84, GH = 170, R = 37, BR = 17, TAU = Math.PI * 2;
   const cl = (v, a, b) => Math.max(a, Math.min(b, v));
   // Herkesin toplam puanı eşit (30): hız, zıplama, şut, kafa vuruşu. Güçler herkeste aynı.
   const STAT = { emin: [8, 7, 8, 7], ramazan: [6, 6, 10, 8], hamza: [5, 7, 8, 10], omer: [8, 10, 5, 7], fatih: [10, 8, 6, 6], safa: [7, 7, 8, 8] }, EVEN = [7.5, 7.5, 7.5, 7.5], mul = (v, k) => 1 + (v - 7.5) * k;
@@ -15,7 +15,7 @@ const Kafa = (() => {
   // Meşale: yalnız fark 3'ten fazla olunca, maçta bir kere; zamanını yalnızca oyunu yürüten seçer.
   function plan(s) { const f = s.fl; if (!s.host) return; f.at = !f.oto && Math.abs(s.s[0] - s.s[1]) > 3 ? 1.5 + Math.random() * 4 : 0; }
   function serve(s, to) { plan(s); s.p = [spot(0, s.p[0]), spot(1, s.p[1])]; s.b = { x: W / 2, y: 180, vx: to ? (to > 0 ? 60 : -60) : 0, vy: 0, a: 0, f: 0 }; s.calm = 0; }
-  const GUARD = 128, guardY = (s, e) => G - GH / 2 + Math.sin(s.n / 120 * 3.4 + e * 1.9) * (GH - GUARD) / 2; // kalecinin orta noktası
+  const GUARD = 117, guardY = (s, e) => G - GH / 2 + Math.sin(s.n / 120 * 3.4 + e * 1.9) * (GH - GUARD) / 2; // kalecinin orta noktası
   // İzleyicinin jokeri: birine gol yazar, ama altın golü veremez
   function gift(s, w) { if (s.f !== 1 || s.h === 3) return false; s.s[w]++; s.last = w ? -1 : 1; s.f = 2; s.t = 1.7; return true; }
   // İzleyicinin meşalesi: oyun oynanırken hemen atılır
@@ -99,21 +99,26 @@ const Kafa = (() => {
   const TOP = 318; let back = null, grass = null, rows = null, nets = null, shade = null, fansPic = null, fansAt = -1; // TOP: çimin başladığı yer
   const layer = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w * 1.6; c.height = h * 1.6; const x = c.getContext('2d'); x.scale(1.6, 1.6); fn(x); return c; };
   const at3 = (u, v) => { const k = 1 + (v - G) / 330; return [W / 2 + (u - W / 2) * k, v]; }; // yer düzlemi: uzaklaştıkça ortaya toplanır
+  // Taraftarlar: her zaman sarı lacivert, finalde koyu gri ve siyah formalı
+  let koyu = false; const FORMA = () => (koyu ? ['#747b88', '#0c0d11', '#3c4049'] : [SARI, LACI, '#e9edf5']);
+  function tribun() {
+    const [A, B, C] = FORMA();
+    const fan = (x, cx, cy, k, up) => {
+      const sk = SKIN[Math.floor(rn(k) * 5)], z = rn(k + 2); x.lineCap = 'round'; if (up) { x.strokeStyle = sk; x.lineWidth = 3.4; const a = 4 + rn(k + 3) * 6; x.beginPath(); x.moveTo(cx - 7, cy + 10); x.lineTo(cx - 9, cy - a); x.moveTo(cx + 7, cy + 10); x.lineTo(cx + 9, cy - a - 2); x.stroke(); }
+      x.save(); x.beginPath(); x.roundRect(cx - 9, cy + 5, 18, 22, 6); x.clip(); x.fillStyle = z < .72 ? A : z < .9 ? B : C; x.fillRect(cx - 9, cy + 5, 18, 22); if (z < .72) { x.fillStyle = B; for (const o of [-7.4, -1.4, 4.6]) x.fillRect(cx + o, cy + 5, 3.2, 22); } const s = x.createLinearGradient(cx - 9, 0, cx + 9, 0); s.addColorStop(0, '#0000'); s.addColorStop(1, '#0005'); x.fillStyle = s; x.fillRect(cx - 9, cy + 5, 18, 22); x.restore(); // çubuklu forma
+      x.fillStyle = sk; x.beginPath(); x.ellipse(cx, cy, 5.8, 6.8, 0, 0, TAU); x.fill(); const h = rn(k + 7); x.fillStyle = h < .2 ? (h < .1 ? A : B) : HAIR[Math.floor(h * 5)]; x.beginPath(); x.ellipse(cx, cy - 1.8, 6.2, 5.8, 0, Math.PI * .98, TAU * 1.01); x.fill(); x.fillStyle = '#0003'; x.beginPath(); x.ellipse(cx + 3, cy + 1, 2.8, 5.5, 0, 0, TAU); x.fill();
+      x.fillStyle = '#241814'; x.fillRect(cx - 3, cy - .6, 1.5, 1.6); x.fillRect(cx + 1.7, cy - .6, 1.5, 1.6); if (rn(k + 5) < .6) { x.fillStyle = '#5e1c1c'; x.beginPath(); x.ellipse(cx, cy + 3.2, 1.9, 1.6, 0, 0, TAU); x.fill(); }
+    };
+    // merdivenlerin olduğu yerde oturan olmaz
+    const stair = (c) => [170, 390, 610, 830].some((s) => Math.abs(c - s) < 17);
+    rows = []; for (let r = 0; r < 9; r++) for (const half of [0, 1]) rows.push({ r, half, y: 46 + r * 21, c: layer(W, 50, (x) => { x.filter = r < 5 ? 'blur(.7px)' : 'blur(.35px)'; for (let i = 0; i < 53; i++) { const c = i * 19.4 + (r % 2) * 9; if (i % 2 !== half || stair(c) || rn(r * 31 + i * 7) < .05) continue; fan(x, c, 17 + rn(r * 50 + i) * 3, r * 100 + i, rn(r * 9 + i * 3) < .4); } x.filter = 'none'; x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(12,17,34,${.56 - r * .045})`; x.fillRect(0, 0, W, 50); }) });
+  }
   function stage() {
     back = layer(W, TOP + 4, (x) => {
       const g = x.createLinearGradient(0, 0, 0, TOP); g.addColorStop(0, '#10141f'); g.addColorStop(.3, '#1c2436'); g.addColorStop(1, '#2a3550'); x.fillStyle = g; x.fillRect(0, 0, W, TOP + 4);
       x.fillStyle = '#0b0e17'; x.fillRect(0, 0, W, 46); for (let i = 0; i < 21; i++) { x.strokeStyle = '#2c3548'; x.lineWidth = 2; x.beginPath(); x.moveTo(i * 50, 0); x.lineTo(i * 50 + 25, 42); x.lineTo(i * 50 + 50, 0); x.stroke(); } x.fillStyle = '#3a465e'; x.fillRect(0, 42, W, 4); // çatı
       for (let r = 0; r < 10; r++) { x.fillStyle = r % 2 ? '#232c42' : '#1e2639'; x.fillRect(0, 56 + r * 21, W, 21); x.fillStyle = '#0004'; x.fillRect(0, 74 + r * 21, W, 3); }
     });
-    const fan = (x, cx, cy, k, up) => {
-      const sk = SKIN[Math.floor(rn(k) * 5)], z = rn(k + 2); x.lineCap = 'round'; if (up) { x.strokeStyle = sk; x.lineWidth = 3.4; const a = 4 + rn(k + 3) * 6; x.beginPath(); x.moveTo(cx - 7, cy + 10); x.lineTo(cx - 9, cy - a); x.moveTo(cx + 7, cy + 10); x.lineTo(cx + 9, cy - a - 2); x.stroke(); }
-      x.save(); x.beginPath(); x.roundRect(cx - 9, cy + 5, 18, 22, 6); x.clip(); x.fillStyle = z < .72 ? SARI : z < .9 ? LACI : '#e9edf5'; x.fillRect(cx - 9, cy + 5, 18, 22); if (z < .72) { x.fillStyle = LACI; for (const o of [-7.4, -1.4, 4.6]) x.fillRect(cx + o, cy + 5, 3.2, 22); } const s = x.createLinearGradient(cx - 9, 0, cx + 9, 0); s.addColorStop(0, '#0000'); s.addColorStop(1, '#0005'); x.fillStyle = s; x.fillRect(cx - 9, cy + 5, 18, 22); x.restore(); // çubuklu forma
-      x.fillStyle = sk; x.beginPath(); x.ellipse(cx, cy, 5.8, 6.8, 0, 0, TAU); x.fill(); const h = rn(k + 7); x.fillStyle = h < .2 ? (h < .1 ? SARI : LACI) : HAIR[Math.floor(h * 5)]; x.beginPath(); x.ellipse(cx, cy - 1.8, 6.2, 5.8, 0, Math.PI * .98, TAU * 1.01); x.fill(); x.fillStyle = '#0003'; x.beginPath(); x.ellipse(cx + 3, cy + 1, 2.8, 5.5, 0, 0, TAU); x.fill();
-      x.fillStyle = '#241814'; x.fillRect(cx - 3, cy - .6, 1.5, 1.6); x.fillRect(cx + 1.7, cy - .6, 1.5, 1.6); if (rn(k + 5) < .6) { x.fillStyle = '#5e1c1c'; x.beginPath(); x.ellipse(cx, cy + 3.2, 1.9, 1.6, 0, 0, TAU); x.fill(); }
-    };
-    // merdivenlerin olduğu yerde oturan olmaz
-    const stair = (c) => [170, 390, 610, 830].some((s) => Math.abs(c - s) < 17);
-    rows = []; for (let r = 0; r < 9; r++) for (const half of [0, 1]) rows.push({ r, half, y: 46 + r * 21, c: layer(W, 50, (x) => { x.filter = r < 5 ? 'blur(.7px)' : 'blur(.35px)'; for (let i = 0; i < 53; i++) { const c = i * 19.4 + (r % 2) * 9; if (i % 2 !== half || stair(c) || rn(r * 31 + i * 7) < .05) continue; fan(x, c, 17 + rn(r * 50 + i) * 3, r * 100 + i, rn(r * 9 + i * 3) < .4); } x.filter = 'none'; x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(12,17,34,${.56 - r * .045})`; x.fillRect(0, 0, W, 50); }) });
     grass = layer(W, H - TOP, (x) => {
       x.translate(0, -TOP); const g = x.createLinearGradient(0, TOP, 0, H); g.addColorStop(0, '#1f6a2c'); g.addColorStop(.45, '#2f8f39'); g.addColorStop(1, '#23742f'); x.fillStyle = g; x.fillRect(0, TOP, W, H - TOP);
       for (let i = -8; i < 20; i += 2) { const a = at3(i * 90, TOP), b = at3((i + 1) * 90, TOP), c = at3((i + 1) * 90, H), d = at3(i * 90, H); x.fillStyle = '#ffffff12'; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.lineTo(...c); x.lineTo(...d); x.fill(); }
@@ -268,11 +273,11 @@ const Kafa = (() => {
   // Öndeki taraftarlar: kollar havada. up 0-1: kolların kalkışı
   function ultras(x, y, z, n, T, up, q, grip) {
     for (let i = 0; i < n; i++) {
-      const k = i + q, X = (i + .5) / n * (W + 80) - 40 + (rn(k) - .5) * 18, hop = Math.abs(Math.sin(T * 4.4 + rn(k + 3) * 2.2)) * 11 * z, Y = y + rn(k + 5) * 14 * z - hop, skin = SKIN[k % 5], top = k % 3 ? '#16297c' : SARI; x.save(); x.translate(X, Y); x.scale(z, z); x.lineCap = x.lineJoin = 'round';
+      const k = i + q, X = (i + .5) / n * (W + 80) - 40 + (rn(k) - .5) * 18, hop = Math.abs(Math.sin(T * 4.4 + rn(k + 3) * 2.2)) * 11 * z, Y = y + rn(k + 5) * 14 * z - hop, skin = SKIN[k % 5], top = koyu ? (k % 3 ? '#16181e' : '#565c68') : k % 3 ? '#16297c' : SARI; x.save(); x.translate(X, Y); x.scale(z, z); x.lineCap = x.lineJoin = 'round';
       for (const d of [-1, 1]) { const sw = grip ? 0 : Math.sin(T * 5 + k + d) * 11, hx = d * (27 + 5 * rn(k + 9)) + sw, hy = 14 - 86 * up; for (const [c, w] of [['#11131c', 19], [top, 14]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(d * 24, 34); x.quadraticCurveTo(d * 40, 4, hx, hy + 14); x.stroke(); } x.fillStyle = skin; x.strokeStyle = '#11131c'; x.lineWidth = 2.5; x.beginPath(); x.roundRect(hx - 9, hy - 9, 18, 21, 8); x.fill(); x.stroke(); x.beginPath(); for (const f of [-3, 3]) { x.moveTo(hx + f, hy - 6); x.lineTo(hx + f, hy + 2); } x.lineWidth = 1.5; x.stroke(); }
       x.fillStyle = top; x.strokeStyle = '#11131c'; x.lineWidth = 3; x.beginPath(); x.roundRect(-32, 20, 64, 130, 20); x.fill(); x.stroke(); x.fillStyle = skin; x.beginPath(); x.arc(0, 0, 22, 0, TAU); x.fill(); x.stroke();
       x.fillStyle = HAIR[(k * 3) % 5]; x.beginPath(); x.arc(0, -3, 22.5, Math.PI * .98, TAU * 1.01); x.quadraticCurveTo(0, -12, -22, -3); x.fill(); x.fillStyle = '#11131c'; for (const d of [-8, 8]) { x.beginPath(); x.arc(d, 1, 2.6, 0, TAU); x.fill(); } x.fillStyle = '#7a1720'; x.beginPath(); x.ellipse(0, 11, 6, 3 + 3 * Math.abs(Math.sin(T * 6 + k)), 0, 0, TAU); x.fill();
-      for (let c = 0; c < 6; c++) { x.fillStyle = c % 2 ? SARI : LACI; x.fillRect(-27 + c * 9, 20, 9, 12); } x.restore();
+      for (let c = 0; c < 6; c++) { x.fillStyle = koyu ? (c % 2 ? '#a9b0bc' : '#0c0d11') : c % 2 ? SARI : LACI; x.fillRect(-27 + c * 9, 20, 9, 12); } x.restore();
     }
   }
   function koreo(x, e, T) {
@@ -321,7 +326,7 @@ const Kafa = (() => {
   }
   function draw(cv, s, who, bits, litter = []) {
     cup = s.cup || 'EMOI KUPASI';
-    const w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round(w * H / W); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'); const e0 = INTRO - s.t, jolt0 = s.f === 0 ? Math.max(...ENTER.map((t) => (e0 > t + .4 && e0 < t + .8 ? 1 - (e0 - t - .4) / .4 : 0)), e0 > INTRO - 3 ? Math.max(0, 1 - (Math.ceil(s.t) - s.t) * 5) * .7 : 0) * 9 : 0, now0 = performance.now(), jolt = jolt0 + quake(now0); x.setTransform(w / W, 0, 0, w / W, jolt * Math.sin(now0 / 17), jolt * Math.cos(now0 / 13)); if (!back) stage(); const T = performance.now() / 1000;
+    const w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)), h = Math.round(w * H / W); if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'); const e0 = INTRO - s.t, jolt0 = s.f === 0 ? Math.max(...ENTER.map((t) => (e0 > t + .4 && e0 < t + .8 ? 1 - (e0 - t - .4) / .4 : 0)), e0 > INTRO - 3 ? Math.max(0, 1 - (Math.ceil(s.t) - s.t) * 5) * .7 : 0) * 9 : 0, now0 = performance.now(), jolt = jolt0 + quake(now0); x.setTransform(w / W, 0, 0, w / W, jolt * Math.sin(now0 / 17), jolt * Math.cos(now0 / 13)); if (!back) stage(); if (!rows || koyu !== !!s.hard) { koyu = !!s.hard; tribun(); fansAt = -1; } const T = performance.now() / 1000;
     if (T - fansAt > .045) { fansAt = T; fansPic ||= layer(W, TOP + 2, () => {}); const y = fansPic.getContext('2d'); y.setTransform(1.6, 0, 0, 1.6, 0, 0); y.drawImage(back, 0, 0, W, TOP + 4); crowd(y, T, s.f === 3 || s.f === 0 || s.f === 4 || (s.f === 2 && s.last) || litter.some((o) => T - o.at < 1.5)); } x.drawImage(fansPic, 0, 0, W, TOP + 2); /* tribün saniyede 20 kare yeter */ x.drawImage(grass, 0, TOP, W, H - TOP); x.drawImage(shade, 0, 0, W, H); x.drawImage(nets[0], 0, 0, 170, H); x.drawImage(nets[1], W - 170, 0, 170, H); const goalIn = s.b.x < GW - 4 || s.b.x > W - GW + 4; if (s.wx) field(x, s.wx, T); if (s.fog > 0 && s.f !== 4) smoke(x, Math.max(0, Math.min(1, s.fog / 1.5, (EXTRA + .4 - s.fog) / 1.5)), T, false); if (goalIn) ball(x, s.b, T); junk(x, litter, T, false);
     s.p.forEach((q, i) => {
       const fall = s.f === 0 ? drop(e0, i) : 1; if (!fall) return; const p = fall < 1 ? { ...q, y: q.y - 420 * (1 - fall * fall) } : q; if (s.f === 0 && e0 > ENTER[i] + .45 && e0 < ENTER[i] + 1.1) { const u = (e0 - ENTER[i] - .45) / .65; x.strokeStyle = `rgba(255,255,255,${.7 * (1 - u)})`; x.lineWidth = 6 * (1 - u) + 1; x.beginPath(); x.ellipse(p.x, G + 8, 30 + u * 120, 7 + u * 26, 0, 0, TAU); x.stroke(); }
