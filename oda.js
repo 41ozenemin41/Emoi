@@ -32,7 +32,7 @@ const Oda = (() => {
     if (i >= 0) { if (g.mola) Net.all({ t: 'devam' }); const me = g; Net.all({ t: 'kopma', ad: n }); kop.set(id, setTimeout(() => { kop.delete(id); if (g !== me || g.done) return; Net.all({ t: 'kopson' }); iptal = true; g.s.s[1 - i] = g.s.s[i] + 3; g.s.f = 3; g.s.t = 0; g.extra = ['bitti']; }, 45000)); } // maçtaki kişi koparsa oyun donar; 45 saniyede dönmezse rakibi kazanır
   }
   // Tahmin maçın ilk 15 saniyesine kadar ve gol olmadan yapılır
-  const acikMi = () => !!g && !g.done && !(g.s.s[0] + g.s.s[1]) && (g.s.f === 0 || (g.s.h === 1 && g.s.c > Kafa.HALF - 15));
+  const acikMi = () => !!g && !g.done && !(g.s.s[0] + g.s.s[1]) && (g.s.f === 0 || (g.s.h === 1 && g.s.c > g.s.half - 15));
   // Birebirde final maçı: aynı iki kişi bir maçı bitirdiyse, üst üste ikinci maçta seçenek olarak gelir
   const cift = (a, b) => (who(a) && who(b) ? [who(a).u, who(b).u].sort().join('|') : '-'), finalVar = (a, b) => !!ikili && ikili === cift(a, b);
   const kupaAdi = (t) => clean(t, 18).toLocaleUpperCase('tr');
@@ -100,7 +100,7 @@ const Oda = (() => {
     if (t === 'fikstur' && Array.isArray(m.m)) fikstur(m);
     if (t === 'bekleme') { const x = `${clean(m.ad, 60) || 'Bir oyuncu'} bekleniyor. 45 saniyede dönmezse hükmen kaybeder.`, p = $('sonTablo').querySelector('p'); clearInterval(boardT); if (p) p.textContent = x; else warn(x); }
     if (!g?.net) return; if (t === 'kopma') donuk(m); if (t === 'kopson') { g.kop = false; g.at = performance.now(); clearInterval(kopT); $('kopma').hidden = true; } if (t === 'mola') pause(null, clean(m.ad, 14) || 'Biri'); if (t === 'devam') unpause(null, true); if (t === 'gec') skip(null, true);
-    if (t === 'ses' && !g.sim && Array.isArray(m.e) && !g.done) { if (Array.isArray(m.sk) && m.sk.every(Number.isInteger)) g.s.s = m.sk.slice(0, 2); const n = Array.isArray(m.s) && Kafa.unpack(m.s); if (n) { n.st = g.s.st; n.hard = g.s.hard; n.wx = g.s.wx; n.cup = g.s.cup; n.host = false; g.s = n; } sounds(m.e.filter((x) => typeof x === 'string').slice(0, 40)); if (n) finish(); }
+    if (t === 'ses' && !g.sim && Array.isArray(m.e) && !g.done) { if (Array.isArray(m.sk) && m.sk.every(Number.isInteger)) g.s.s = m.sk.slice(0, 2); const n = Array.isArray(m.s) && Kafa.unpack(m.s); if (n) { n.st = g.s.st; n.hard = g.s.hard; n.half = g.s.half; n.wx = g.s.wx; n.cup = g.s.cup; n.host = false; g.s = n; } sounds(m.e.filter((x) => typeof x === 'string').slice(0, 40)); if (n) finish(); }
   }
   // Turnuva başlarken maç listesi
   let fikT = 0; function fikstur(m) {
@@ -138,7 +138,7 @@ const Oda = (() => {
     $('hesap').textContent = `★ ${store.get('yildiz', 0)} ${store.get('ad', '')}`; $('pcKutu').hidden = fr; $('oda').hidden = !fr; $('mik').hidden = !ok; $('odaGir').hidden = ok || Net.busy; $('odaKod').hidden = !ok; $('kod').textContent = Net.code === 'EMOI' ? 'Emoi' : Net.code; $('yeniOda').hidden = Net.code !== 'EMOI' || (Net.boss && list.length > 1); $('rol').hidden = !ok; $('kisiler').hidden = !ok; $('odaHaber').textContent = haber;
     $('kisiler').replaceChildren(...(ok ? list : []).map((p) => { const li = document.createElement('li'), i = document.createElement('img'), s = document.createElement('span'), y = document.createElement('small'); li.className = p.rol; i.src = `kafa/${p.kafa}-normal.webp`; i.alt = ''; s.textContent = p.ad; y.textContent = `★ ${p.y}` + (p.rol === 's' ? ' izleyici' : ''); li.append(i, s, y); return li; }));
     const ikiF = fr && Net.boss && n === 2 && finalVar(...players().map((p) => p.id)); $('rO').setAttribute('aria-pressed', me?.rol === 'o'); $('rS').setAttribute('aria-pressed', me?.rol === 's'); $('basla').hidden = fr && !Net.boss; $('kupa').hidden = !(fr && Net.boss && n > 2); if (!$('basla').disabled) $('basla').textContent = fr && n > 2 ? `${n}'lü turnuvayı başlat`.replace(/^([3-4])'lü/, "$1'lü").replace("5'lü", "5'li") : ikiF ? 'Normal maç' : 'Maça başla'; $('baslaF').hidden = !ikiF; $('git').classList.toggle('iki', ikiF);
-    $('bekle').textContent = !fr || !ok ? 'Maç 3 dakika, çok gol atan kazanır.' : n < 2 ? 'Bir oyuncu daha bekleniyor.' : !Net.boss ? 'Oyunu odayı kuran başlatır.' : n > 2 ? 'İlk iki kişi finale kalır. Birinci 5, ikinci 2 yıldız alır.' : 'Maç 3 dakika, çok gol atan kazanır.';
+    $('bekle').textContent = !fr || !ok ? 'Maç 3 dakika, çok gol atan kazanır.' : n < 2 ? 'Bir oyuncu daha bekleniyor.' : !Net.boss ? 'Oyunu odayı kuran başlatır.' : n > 2 ? '45 + 45 saniye. Birinci 5, ikinci 2 yıldız alır.' : 'Maç 3 dakika, çok gol atan kazanır.';
   }
   function maca() { fikKapat(); birebir = null; bitti = {}; secim = -1; clearInterval(tahT); $('tahmin').hidden = true;
     if (g.net && g.me < 0) {

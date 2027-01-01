@@ -11,7 +11,7 @@ const Kafa = (() => {
   // // u: kullanılan güçler
   const size = (p) => 1 + .65 * Math.min(1, p.big * 3); // dev kafa sonunda yumuşakça küçülür
   // evre: 0 giriş gösterisi, 1 oyun, 2 gol, 3 bitti, 5 devre arası, 6-7 sakatlık molası (soldaki, sağdaki), 4 sahada meşale var, oyun durdu
-  const create = (a, b) => ({ st: [STAT[a] || EVEN, STAT[b] || EVEN], p: [spot(0), spot(1)], b: { x: W / 2, y: 180, vx: 0, vy: 0, a: 0, f: 0 }, s: [0, 0], c: HALF, h: 1, fog: 0, /* h: 1 ve 2 yarılar, 3 altın gol */ f: 0, t: INTRO, host: true, fl: { n: 0, c: 0, x: W / 2, at: 0, play: 0, last: 0 }, n: 0, last: 0, calm: 0 });
+  const create = (a, b) => ({ st: [STAT[a] || EVEN, STAT[b] || EVEN], p: [spot(0), spot(1)], b: { x: W / 2, y: 180, vx: 0, vy: 0, a: 0, f: 0 }, s: [0, 0], c: HALF, half: HALF, h: 1, fog: 0, /* h: 1 ve 2 yarılar, 3 altın gol */ f: 0, t: INTRO, host: true, fl: { n: 0, c: 0, x: W / 2, at: 0, play: 0, last: 0 }, n: 0, last: 0, calm: 0 });
   const head = (p) => [p.x, p.y - 17 - R * size(p)], foot = (p, i) => { const d = i ? -1 : 1, u = p.k > 0 ? Math.sin((1 - p.k) * Math.PI) : 0; return p.lo ? [p.x + d * (12 + 50 * u), p.y - 7] : [p.x + d * (14 + 42 * u), p.y - 10 - 26 * u]; };
   // Meşale: yalnız fark 3'ten fazla olunca, maçta bir kere; zamanını yalnızca oyunu yürüten seçer.
   function plan(s) { const f = s.fl; if (!s.host) return; f.at = !f.oto && Math.abs(s.s[0] - s.s[1]) > 3 ? 1.5 + Math.random() * 4 : 0; }
@@ -38,7 +38,7 @@ const Kafa = (() => {
   function step(s, inp) {
     kale(s);
     const ev = []; s.n++; if (s.f === 3) return ev;
-    if (s.f !== 1) { s.t -= DT; if (s.f > 5) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 4) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 0) { if (s.t <= 0) { s.f = 1; ev.push('duduk'); } return ev; } if (s.t <= 0) { if (s.f === 5) { s.c = s.h === 2 ? HALF : 0; s.last = 0; } serve(s, s.last); s.f = 1; ev.push('duduk'); return ev; } }
+    if (s.f !== 1) { s.t -= DT; if (s.f > 5) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 4) { if (s.t <= 0) { s.f = 1; ev.push('devam'); } return ev; } if (s.f === 0) { if (s.t <= 0) { s.f = 1; ev.push('duduk'); } return ev; } if (s.t <= 0) { if (s.f === 5) { s.c = s.h === 2 ? s.half || HALF : 0; s.last = 0; } serve(s, s.last); s.f = 1; ev.push('duduk'); return ev; } }
     const b = s.b, up = (o, d, st, tam) => { o.jk = true; b.t = 0; b.vy = (tam ? -760 : -912) * mul(st[3], .015); b.vx = d * ((tam ? 430 : 240) + Math.abs(o.vx) * .3) * (tam ? mul(st[3], .03) : 1); if (tam) ev.push('sert'); }; /* zıplayan kafa: yukarı ve ileri, çapraz */ if (s.f === 1 && s.host) { const f = s.fl; f.play += DT; if (f.at && (f.at -= DT) <= 0) { f.at = 0; f.n++; if (!f.el) f.oto = 1; f.el = 0; f.last = f.play; f.c = Math.random() * 3 | 0; f.x = 260 + Math.random() * 480; s.f = 4; s.t = FLARE + FLY; ev.push('mesale'); return ev; } }
     if (s.f === 1) s.fog = Math.max(0, s.fog - DT);
     if (s.f === 1 && s.h < 3 && (s.c -= DT) <= 0) { s.c = 0; s.h++; s.fog = 0; ev.push('sure'); if (s.h === 3 && s.s[0] !== s.s[1]) { s.f = 3; s.t = 0; ev.push('bitti'); } else { s.f = 5; s.t = 3.5; s.last = 0; } return ev; } // yarı bitti; ikinci yarı berabereyse altın gol

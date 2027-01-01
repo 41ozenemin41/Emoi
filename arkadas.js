@@ -57,7 +57,7 @@ const Net = (() => {
   // Gelen durum yol gecikmesi kadar ileri sarılır, böylece kendi kafan beklemeden yürür
   function guest(s, key, steps, me) {
     for (let i = 0; i < steps; i++) { hist.push(keys(bits(key))); forward(s, me, hist[hist.length - 1]); } if (hist.length > 90) hist.splice(0, hist.length - 90);
-    if (!fresh) return s; const n = Kafa.unpack(fresh); fresh = null; if (!n) return s; n.st = s.st; n.hard = s.hard; n.wx = s.wx; n.cup = s.cup; n.host = false; n.p.forEach((p, i) => { p.hit = p.k > 0 && s.p[i].hit; p.jk = s.p[i].jk; p.held = !!(lead[i]?.[3] || lead[i]?.[4]); });
+    if (!fresh) return s; const n = Kafa.unpack(fresh); fresh = null; if (!n) return s; n.st = s.st; n.hard = s.hard; n.half = s.half; n.wx = s.wx; n.cup = s.cup; n.host = false; n.p.forEach((p, i) => { p.hit = p.k > 0 && s.p[i].hit; p.jk = s.p[i].jk; p.held = !!(lead[i]?.[3] || lead[i]?.[4]); });
     if (n.f === 1 && me >= 0) { const back = Math.min(hist.length, 42, Math.round(rtt / 1000 / Kafa.DT)), from = hist.length - back, h = hist[from - 1]; n.p[me].held = !!(h && (h.k || h.d)); for (let i = from; i < hist.length; i++) forward(n, me, hist[i]); }
     const old = [...s.p, s.b], neu = [...n.p, n.b]; n.off = neu.map((q, i) => { const o = s.off?.[i] || [0, 0], x = old[i].x + o[0] - q.x, y = old[i].y + o[1] - q.y; return Math.hypot(x, y) < 140 ? [x, y] : [0, 0]; }); return n; // küçük düzeltmeleri yay
   }
