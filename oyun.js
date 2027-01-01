@@ -108,7 +108,7 @@ function yon() {
 dik.addEventListener('change', yon); elde.addEventListener('change', yon);
 function later(fn, ms) { const x = g; g.timers.push(setTimeout(() => { if (g === x) fn(); }, ms)); }
 function tick() {
-  const now = performance.now(), dt = Math.min(.25, (now - g.at) / 1000); g.at = now; g.dt = dt; if (g.done || g.mola || document.hidden) return; g.acc += dt;
+  const now = performance.now(), dt = Math.min(.25, (now - g.at) / 1000); g.at = now; g.dt = dt; if (g.done || g.mola || g.kop || document.hidden) return; g.acc += dt;
   if (!g.sim) { let n = 0; while (g.acc >= Kafa.DT) { g.acc -= Kafa.DT; n++; } g.s = Net.guest(g.s, key, n, g.me); if (g.me >= 0) Net.push(null, key); if (g.over && g.s.f === 3) return finish(); }
   else { const all = g.extra || []; g.extra = null; let end = g.s.f === 3; const inp = g.net ? g.ids.map((id, i) => (i === g.me ? key : Net.keysOf(id))) : null; while (g.acc >= Kafa.DT && !end) { g.acc -= Kafa.DT; const ev = Kafa.step(g.s, inp || [key, Kafa.bot(g.s, 1, LEVEL[pick.zor])]); sounds(ev); all.push(...ev); end = g.s.f === 3; } if (g.net) { if (all.length) Net.cast({ t: 'ses', e: all, s: end ? Kafa.pack(g.s) : null, sk: g.s.s }); Net.push(g.s, inp); } if (end) return finish(); }
   const e = g.s.p[g.me]?.e || 0, on = g.s.f === 1 && e >= 100; $('guc').style.setProperty('--e', Math.min(100, e) + '%'); if (on !== g.on) { g.on = on; if (on) blip(660, 990, .16, .07, 'triangle'); }
